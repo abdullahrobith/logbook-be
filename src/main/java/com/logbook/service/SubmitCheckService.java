@@ -92,6 +92,10 @@ public class SubmitCheckService {
         List<Hint> hints = new ArrayList<>();
 
         for (LogTask task : tasks) {
+            // Istirahat bukan pekerjaan yang perlu ringkasan atau saran durasi.
+            if (!TaskDurationUtil.isWorkTask(task)) {
+                continue;
+            }
             String summary = task.getSummary() == null ? "" : task.getSummary().trim();
             if (ringkasanMin > 0 && summary.length() < ringkasanMin) {
                 hints.add(new Hint(

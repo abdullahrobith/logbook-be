@@ -44,5 +44,5 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO log_tasks (id, daily_log_id, project_id, task_type_id, work_status_id, ticket, start_minute, duration_minutes, summary, obstacle) VALUES 
 (101, 101, 101, 1, 1, 'TKT-1', 540, 60, 'Bikin fitur login', null),
 (102, 101, 102, 3, 1, 'TKT-2', 570, 60, 'Meeting sinkronisasi API', null),
-(103, 101, 101, 7, 1, null, 720, 60, 'Istirahat siang', null)
+(103, 101, null, 7, null, null, 720, 60, null, null)
 ON CONFLICT (id) DO NOTHING;

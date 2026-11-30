@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.LocalTime;
@@ -30,7 +29,6 @@ public class DayTaskRequest {
 
     private final String type;
 
-    @NotBlank(message = "Ringkasan wajib diisi")
     private final String summary;
 
     private final String workStatus;

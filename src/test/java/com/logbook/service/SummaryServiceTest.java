@@ -62,7 +62,8 @@ class SummaryServiceTest {
         List<TaskType> taskTypes = List.of(
                 taskType((short) 1, "PENGEMBANGAN", "Pengembangan"),
                 taskType((short) 2, "PERBAIKAN_BUG", "Perbaikan bug"),
-                taskType((short) 3, "RAPAT", "Rapat")
+                taskType((short) 3, "RAPAT", "Rapat"),
+                taskType((short) 7, "ISTIRAHAT", "Istirahat")
         );
         List<WorkStatus> workStatuses = List.of(
                 workStatus((short) 1, "SELESAI", "Selesai"),
@@ -137,6 +138,27 @@ class SummaryServiceTest {
         assertEquals(1, response.shortSummaryDays().get(0).count());
 
         verify(logTaskRepository).findForUserBetween(USER_ID, MONDAY, MONDAY.plusDays(6));
+    }
+
+    @Test
+    void breakTaskIsExcludedFromWorkSummary() {
+        when(logTaskRepository.findForUserBetween(
+                eq(USER_ID), eq(MONDAY), eq(MONDAY.plusDays(6))
+        )).thenReturn(List.of(
+                task(1L, MONDAY, 1L, (short) 1, (short) 1, 480, 60, longSummary(), null),
+                task(2L, MONDAY, null, (short) 7, null, 600, 30, null, null)
+        ));
+
+        SummaryResponse response = service.getSummary(USER_ID, "week", MONDAY.toString());
+
+        assertEquals(60, response.totalMinutes());
+        assertEquals(1, response.perType().size());
+        assertEquals("Pengembangan", response.perType().get(0).name());
+        assertEquals(60, response.perType().get(0).minutes());
+        assertEquals(1, response.perProject().size());
+        assertEquals(60, response.perProject().get(0).minutes());
+        assertTrue(response.done().stream()
+                .noneMatch(item -> "Istirahat".equals(item.type())));
     }
 
     @Test

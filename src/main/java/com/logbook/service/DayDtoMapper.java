@@ -60,6 +60,9 @@ public class DayDtoMapper {
         Map<Long, Integer> minutesPerProject = new LinkedHashMap<>();
         Map<Long, ProjectDto> perProjectInfo = new LinkedHashMap<>();
         for (LogTask t : tasks) {
+            if (!TaskDurationUtil.isWorkTask(t)) {
+                continue;
+            }
             minutesPerProject.merge(t.getProjectId(), TaskDurationUtil.minutesOf(t), Integer::sum);
             perProjectInfo.putIfAbsent(t.getProjectId(), projectInfo.get(t.getProjectId()));
         }
@@ -169,6 +172,9 @@ public class DayDtoMapper {
     private Map<Long, ProjectDto> projectInfoOf(List<LogTask> tasks) {
         Map<Long, ProjectDto> projectInfo = new HashMap<>();
         for (LogTask t : tasks) {
+            if (t.getProjectId() == null) {
+                continue;
+            }
             projectInfo.computeIfAbsent(t.getProjectId(), id ->
                     projectRepository.findProjectInfoById(id).orElse(null));
         }

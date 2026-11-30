@@ -8,6 +8,7 @@ import com.logbook.exception.ApiException;
 import com.logbook.project.ProjectRepository;
 import com.logbook.repository.DailyLogRepository;
 import com.logbook.repository.LogTaskRepository;
+import com.logbook.repository.TaskTypeRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +28,8 @@ public class LogTaskService {
     private static final String STATUS_MISSED = "TERLEWAT";
     private static final short MIN_DURATION_MINUTES = 5;
     private static final short MAX_DURATION_MINUTES = 1440;
+    private static final String BREAK_TASK_CODE = "ISTIRAHAT";
+    private static final String BREAK_TASK_NAME = "Istirahat";
 
     private static final Set<Short> VALID_WORK_STATUS_IDS =
             Set.of((short) 1, (short) 2, (short) 3);
@@ -34,6 +37,7 @@ public class LogTaskService {
     private final DailyLogRepository dailyLogRepository;
     private final LogTaskRepository logTaskRepository;
     private final ProjectRepository projectRepository;
+    private final TaskTypeRepository taskTypeRepository;
     private final DeadlineService deadlineService;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
@@ -42,6 +46,7 @@ public class LogTaskService {
             DailyLogRepository dailyLogRepository,
             LogTaskRepository logTaskRepository,
             ProjectRepository projectRepository,
+            TaskTypeRepository taskTypeRepository,
             DeadlineService deadlineService,
             JdbcTemplate jdbcTemplate,
             Clock clock
@@ -49,6 +54,7 @@ public class LogTaskService {
         this.dailyLogRepository = dailyLogRepository;
         this.logTaskRepository = logTaskRepository;
         this.projectRepository = projectRepository;
+        this.taskTypeRepository = taskTypeRepository;
         this.deadlineService = deadlineService;
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
@@ -75,7 +81,8 @@ public class LogTaskService {
 
         requireEditableDay(dailyLog, "ditambah");
         requireEditableStatus(dailyLog);
-        validateRequest(userId, request);
+        boolean breakTask = isBreakTask(request.taskTypeId());
+        validateRequest(userId, request, breakTask);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         LogTask logTask = new LogTask(
@@ -86,7 +93,7 @@ public class LogTaskService {
                 normalizeTicket(request.ticket()),
                 request.startMinute(),
                 request.durationMinutes(),
-                request.summary().trim(),
+                normalizeSummary(request.summary()),
                 normalizeObstacle(request.obstacle()),
                 now,
                 now
@@ -94,10 +101,12 @@ public class LogTaskService {
 
         LogTask savedTask = logTaskRepository.save(logTask);
 
-        jdbcTemplate.update(
-            "UPDATE project_members SET last_used_at = NOW() WHERE project_id = ? AND user_id = ?",
-            request.projectId(), userId
-        );
+        if (!breakTask) {
+            jdbcTemplate.update(
+                "UPDATE project_members SET last_used_at = NOW() WHERE project_id = ? AND user_id = ?",
+                request.projectId(), userId
+            );
+        }
 
         log.info("Berhasil membuat task baru dengan ID: {} untuk Daily Log ID: {}", savedTask.getId(), dailyLogId);
         
@@ -116,7 +125,8 @@ public class LogTaskService {
 
         requireEditableDay(logTask.getDailyLog(), "diubah");
         requireEditableStatus(logTask.getDailyLog());
-        validateRequest(userId, request);
+        boolean breakTask = isBreakTask(request.taskTypeId());
+        validateRequest(userId, request, breakTask);
 
         logTask.update(
                 request.projectId(),
@@ -125,17 +135,19 @@ public class LogTaskService {
                 normalizeTicket(request.ticket()),
                 request.startMinute(),
                 request.durationMinutes(),
-                request.summary().trim(),
+                normalizeSummary(request.summary()),
                 normalizeObstacle(request.obstacle()),
                 OffsetDateTime.now(clock)
         );
 
         LogTask updatedTask = logTaskRepository.save(logTask);
 
-        jdbcTemplate.update(
-            "UPDATE project_members SET last_used_at = NOW() WHERE project_id = ? AND user_id = ?",
-            request.projectId(), userId
-        );
+        if (!breakTask) {
+            jdbcTemplate.update(
+                "UPDATE project_members SET last_used_at = NOW() WHERE project_id = ? AND user_id = ?",
+                request.projectId(), userId
+            );
+        }
 
         log.info("Berhasil mengupdate task ID: {}", updatedTask.getId());
         
@@ -205,8 +217,9 @@ public class LogTaskService {
         }
     }
 
-    private void validateRequest(Long userId, LogTaskRequest request) {
-        if (!VALID_WORK_STATUS_IDS.contains(request.workStatusId())) {
+    private void validateRequest(Long userId, LogTaskRequest request, boolean breakTask) {
+        if (!breakTask && (request.workStatusId() == null
+                || !VALID_WORK_STATUS_IDS.contains(request.workStatusId()))) {
             log.warn("Validasi gagal: Work Status ID {} tidak valid", request.workStatusId());
             throw new ApiException(HttpStatus.BAD_REQUEST, "Status pekerjaan harus Selesai, Berjalan, atau Tertahan");
         }
@@ -221,11 +234,30 @@ public class LogTaskService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Durasi harus antara 5 dan 1440 menit");
         }
 
-        boolean projectAvailable = projectRepository.existsActiveProjectForUser(request.projectId(), userId);
-        if (!projectAvailable) {
+        if (!breakTask && (request.projectId() == null
+                || !projectRepository.existsActiveProjectForUser(request.projectId(), userId))) {
             log.warn("Validasi gagal: Project ID {} tidak tersedia", request.projectId());
             throw new ApiException(HttpStatus.BAD_REQUEST, "Proyek tidak tersedia untuk pengguna ini");
         }
+    }
+
+    private boolean isBreakTask(Short taskTypeId) {
+        if (taskTypeId == null) {
+            return false;
+        }
+        return taskTypeRepository.findByCodeIgnoreCase(BREAK_TASK_CODE)
+                .map(type -> taskTypeId.equals(type.getId()))
+                .orElseGet(() -> taskTypeRepository.findByNameIgnoreCase(BREAK_TASK_NAME)
+                        .map(type -> taskTypeId.equals(type.getId()))
+                        .orElse(false));
+    }
+
+    private String normalizeSummary(String summary) {
+        if (summary == null) {
+            return null;
+        }
+        String trimmed = summary.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private String normalizeTicket(String ticket) {

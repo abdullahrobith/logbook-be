@@ -83,9 +83,11 @@ public class DayTaskService {
     }
 
     private LogTaskRequest toInternalRequest(Long userId, DayTaskRequest request) {
-        Long projectId = resolveProjectId(userId, request.project());
         Short taskTypeId = resolveTaskTypeId(request.type());
-        Short workStatusId = resolveWorkStatusId(request.workStatus());
+        boolean breakTask = isBreakTaskType(taskTypeId);
+        Long projectId = breakTask ? null : resolveProjectId(userId, request.project());
+        Short workStatusId = breakTask ? null : resolveWorkStatusId(request.workStatus());
+        String summary = breakTask ? null : requireSummary(request.summary());
         return new LogTaskRequest(
                 projectId,
                 taskTypeId,
@@ -93,9 +95,25 @@ public class DayTaskService {
                 request.ticket(),
                 request.startMinute(),
                 request.durationMinutes(),
-                request.summary(),
+                summary,
                 request.obstacle()
         );
+    }
+
+    private boolean isBreakTaskType(Short taskTypeId) {
+        if (taskTypeId == null) {
+            return false;
+        }
+        return taskTypeRepository.findByCodeIgnoreCase("ISTIRAHAT")
+                .map(type -> taskTypeId.equals(type.getId()))
+                .orElse(false);
+    }
+
+    private String requireSummary(String summary) {
+        if (summary == null || summary.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ringkasan wajib diisi");
+        }
+        return summary;
     }
 
     private Long resolveProjectId(Long userId, String projectName) {

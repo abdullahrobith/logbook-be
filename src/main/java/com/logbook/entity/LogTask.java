@@ -15,13 +15,13 @@ public class LogTask {
     @JoinColumn(name = "daily_log_id", nullable = false)
     private DailyLog dailyLog;
 
-    @Column(name = "project_id", nullable = false)
+    @Column(name = "project_id")
     private Long projectId;
 
     @Column(name = "task_type_id", nullable = false)
     private Short taskTypeId;
 
-    @Column(name = "work_status_id", nullable = false)
+    @Column(name = "work_status_id")
     private Short workStatusId;
 
     private String ticket;
@@ -32,7 +32,6 @@ public class LogTask {
     @Column(name = "duration_minutes", nullable = false)
     private Short durationMinutes;
 
-    @Column(nullable = false)
     private String summary;
 
     @Column(columnDefinition = "text")

@@ -70,14 +70,14 @@ class LogTaskRequestTest {
     }
 
     @Test
-    void workStatusIdMustNotBeNull() {
+    void workStatusIdMayBeNullForBreakTask() {
         LogTaskRequest request = new LogTaskRequest(
-                1L, (short) 1, null,
+                null, (short) 7, null,
                 null, 540, (short) 120,
-                "Mengerjakan fitur", null
+                null, null
         );
 
-        assertFalse(validator.validate(request).isEmpty());
+        assertTrue(validator.validate(request).isEmpty());
     }
 
     @Test
@@ -136,13 +136,13 @@ class LogTaskRequestTest {
     }
 
     @Test
-    void summaryMustNotBeBlank() {
+    void summaryMayBeBlankForBreakTask() {
         LogTaskRequest request = new LogTaskRequest(
-                1L, (short) 1, (short) 1,
+                null, (short) 7, null,
                 null, 540, (short) 120,
                 "   ", null
         );
 
-        assertFalse(validator.validate(request).isEmpty());
+        assertTrue(validator.validate(request).isEmpty());
     }
 }

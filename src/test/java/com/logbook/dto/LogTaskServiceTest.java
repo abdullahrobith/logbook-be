@@ -4,9 +4,11 @@ import com.logbook.dto.DailyLogResponse;
 import com.logbook.dto.LogTaskRequest;
 import com.logbook.entity.DailyLog;
 import com.logbook.entity.LogTask;
+import com.logbook.entity.TaskType;
 import com.logbook.project.ProjectRepository;
 import com.logbook.repository.DailyLogRepository;
 import com.logbook.repository.LogTaskRepository;
+import com.logbook.repository.TaskTypeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -33,6 +35,7 @@ class LogTaskServiceTest {
     private DailyLogRepository dailyLogRepository;
     private LogTaskRepository logTaskRepository;
     private ProjectRepository projectRepository;
+    private TaskTypeRepository taskTypeRepository;
     private JdbcTemplate jdbcTemplate;
 
     private LogTaskService service;
@@ -47,12 +50,19 @@ class LogTaskServiceTest {
         dailyLogRepository = mock(DailyLogRepository.class);
         logTaskRepository = mock(LogTaskRepository.class);
         projectRepository = mock(ProjectRepository.class);
+        taskTypeRepository = mock(TaskTypeRepository.class);
         jdbcTemplate = mock(JdbcTemplate.class);
+
+        TaskType breakType = mock(TaskType.class);
+        when(breakType.getId()).thenReturn((short) 7);
+        when(taskTypeRepository.findByCodeIgnoreCase("ISTIRAHAT"))
+                .thenReturn(Optional.of(breakType));
 
         service = new LogTaskService(
                 dailyLogRepository,
                 logTaskRepository,
                 projectRepository,
+                taskTypeRepository,
                 new DeadlineService(true, JAKARTA, Clock.fixed(NOW, JAKARTA)),
                 jdbcTemplate,
                 Clock.fixed(NOW, JAKARTA)
@@ -103,6 +113,25 @@ class LogTaskServiceTest {
         assertEquals("Kendala koneksi", response.obstacle());
 
         verify(logTaskRepository).save(any(LogTask.class));
+    }
+
+    @Test
+    void createBreakTaskShouldNotRequireProjectStatusOrSummary() {
+        when(logTaskRepository.save(any(LogTask.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        DailyLogResponse.TaskResponse response = service.createTask(
+                userId,
+                dailyLogId,
+                new LogTaskRequest(null, (short) 7, null, null, 630, (short) 30, null, null)
+        );
+
+        assertNotNull(response);
+        assertNull(response.projectId());
+        assertNull(response.workStatusId());
+        assertNull(response.summary());
+        verify(projectRepository, never()).existsActiveProjectForUser(any(), any());
+        verifyNoInteractions(jdbcTemplate);
     }
 
     @Test
@@ -182,6 +211,58 @@ class LogTaskServiceTest {
                 HttpStatus.BAD_REQUEST,
                 exception.getStatusCode()
         );
+
+        verify(projectRepository, never())
+                .existsActiveProjectForUser(any(), any());
+
+        verify(logTaskRepository, never()).save(any());
+    }
+
+    @Test
+    void createTaskShouldFailWhenWorkStatusIsMissing() {
+        LogTaskRequest request = new LogTaskRequest(
+                1L,
+                (short) 1,
+                null,
+                "ABC-154",
+                540,
+                (short) 120,
+                "Mengerjakan fitur",
+                null
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.createTask(userId, dailyLogId, request)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verify(projectRepository, never())
+                .existsActiveProjectForUser(any(), any());
+
+        verify(logTaskRepository, never()).save(any());
+    }
+
+    @Test
+    void createTaskShouldFailWhenProjectIsMissing() {
+        LogTaskRequest request = new LogTaskRequest(
+                null,
+                (short) 1,
+                (short) 1,
+                "ABC-154",
+                540,
+                (short) 120,
+                "Mengerjakan fitur",
+                null
+        );
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.createTask(userId, dailyLogId, request)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
 
         verify(projectRepository, never())
                 .existsActiveProjectForUser(any(), any());

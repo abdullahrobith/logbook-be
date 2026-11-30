@@ -42,6 +42,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -105,8 +106,44 @@ class LogbookApiIntegrationTest {
                 """;
     }
 
+    /**
+     * Database tes memakai ddl-auto=update dan Flyway dimatikan, jadi perubahan
+     * skema dari migrasi produksi tidak otomatis terpasang di sini.
+     */
+    private void ensureBreakTaskFixtures() {
+        jdbcTemplate.execute("ALTER TABLE public.log_tasks ALTER COLUMN project_id DROP NOT NULL");
+        jdbcTemplate.execute("ALTER TABLE public.log_tasks ALTER COLUMN work_status_id DROP NOT NULL");
+        jdbcTemplate.execute("ALTER TABLE public.log_tasks ALTER COLUMN summary DROP NOT NULL");
+        jdbcTemplate.execute("""
+                INSERT INTO public.task_types (code, name, sort_order, is_active)
+                SELECT 'ISTIRAHAT', 'Istirahat', 7, true
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM public.task_types
+                    WHERE UPPER(code) = 'ISTIRAHAT' OR UPPER(name) = 'ISTIRAHAT'
+                )
+                """);
+        jdbcTemplate.execute("""
+                UPDATE public.task_types
+                SET is_active = true
+                WHERE UPPER(code) = 'ISTIRAHAT' OR UPPER(name) = 'ISTIRAHAT'
+                """);
+    }
+
+    private Short breakTaskTypeId() {
+        return jdbcTemplate.queryForObject(
+                """
+                SELECT id FROM public.task_types
+                WHERE UPPER(code) = 'ISTIRAHAT' OR UPPER(name) = 'ISTIRAHAT'
+                ORDER BY id LIMIT 1
+                """,
+                Short.class
+        );
+    }
+
     @BeforeEach
     void setUp() throws Exception {
+        ensureBreakTaskFixtures();
+
         MvcResult result = mockMvc.perform(
                 post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -627,6 +664,35 @@ class LogbookApiIntegrationTest {
                         .content(validTaskJson())
         )
         .andExpect(status().isCreated());
+    }
+
+    @Test
+    void createBreakTaskShouldReturnCreatedWithoutProjectOrStatus() throws Exception {
+        Short breakTypeId = breakTaskTypeId();
+
+        mockMvc.perform(
+                post("/api/daily-logs/{dailyLogId}/tasks", DAILY_LOG_ID)
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "projectId": null,
+                                    "taskTypeId": %d,
+                                    "workStatusId": null,
+                                    "ticket": null,
+                                    "startMinute": 630,
+                                    "durationMinutes": 30,
+                                    "summary": null,
+                                    "obstacle": null
+                                }
+                                """.formatted(breakTypeId))
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.taskTypeId").value(breakTypeId.intValue()))
+        .andExpect(jsonPath("$.projectId").value(nullValue()))
+        .andExpect(jsonPath("$.workStatusId").value(nullValue()))
+        .andExpect(jsonPath("$.summary").value(nullValue()))
+        .andExpect(jsonPath("$.startMinute").value(630));
     }
 
     @Test

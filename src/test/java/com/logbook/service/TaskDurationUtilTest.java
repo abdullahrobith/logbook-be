@@ -32,6 +32,28 @@ class TaskDurationUtilTest {
     }
 
     @Test
+    void breakTaskIsExcludedFromWorkedMinutes() {
+        OffsetDateTime now = OffsetDateTime.parse("2031-03-03T09:00:00+07:00");
+        LogTask breakTask = new LogTask(
+                null,
+                null,
+                (short) 7,
+                null,
+                null,
+                720,
+                (short) 60,
+                null,
+                null,
+                now,
+                now
+        );
+
+        assertEquals(60, TaskDurationUtil.minutesOf(breakTask));
+        assertEquals(0, TaskDurationUtil.unionMinutes(List.of(breakTask)));
+        assertEquals(120, TaskDurationUtil.unionMinutes(List.of(task(480, 120), breakTask)));
+    }
+
+    @Test
     void emptyAndNullDurationsAreSafe() {
         assertEquals(0, TaskDurationUtil.unionMinutes(List.of()));
         assertEquals(0, TaskDurationUtil.unionMinutes(null));

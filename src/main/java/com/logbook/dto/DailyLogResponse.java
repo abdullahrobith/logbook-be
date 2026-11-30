@@ -55,6 +55,10 @@ public record DailyLogResponse(
         Map<Long, List<LogTask>> groupedTasks = new TreeMap<>();
 
         for (LogTask task : logTasks) {
+            // Istirahat tidak memiliki proyek dan bukan merupakan pekerjaan.
+            if (task.getProjectId() == null || task.getWorkStatusId() == null) {
+                continue;
+            }
             groupedTasks
                     .computeIfAbsent(task.getProjectId(), key -> new ArrayList<>())
                     .add(task);
@@ -107,6 +111,7 @@ public record DailyLogResponse(
         }
 
         List<TimeInterval> intervals = tasks.stream()
+                .filter(task -> task.getProjectId() != null && task.getWorkStatusId() != null)
                 .map(task -> {
                     int start = task.getStartMinute();
                     int end = start + task.getDurationMinutes().intValue();
@@ -115,6 +120,10 @@ public record DailyLogResponse(
                 })
                 .sorted(Comparator.comparingInt(TimeInterval::start))
                 .toList();
+
+        if (intervals.isEmpty()) {
+            return 0;
+        }
 
         int total = 0;
         int currentStart = intervals.get(0).start();

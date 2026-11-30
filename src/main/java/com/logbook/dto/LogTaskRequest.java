@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -16,7 +15,6 @@ import java.time.format.DateTimeParseException;
 
 public class LogTaskRequest {
 
-    @NotNull(message = "Project ID wajib diisi")
     @Positive(message = "Project ID harus lebih dari 0")
     private final Long projectId;
 
@@ -24,7 +22,6 @@ public class LogTaskRequest {
     @Positive(message = "Task type ID harus lebih dari 0")
     private final Short taskTypeId;
 
-    @NotNull(message = "Work status ID wajib diisi")
     private final Short workStatusId;
 
     @Pattern(
@@ -43,7 +40,6 @@ public class LogTaskRequest {
     @Max(value = 1440, message = "Durasi maksimal 1440 menit")
     private final Short durationMinutes;
 
-    @NotBlank(message = "Ringkasan wajib diisi")
     private final String summary;
 
     private final String obstacle;

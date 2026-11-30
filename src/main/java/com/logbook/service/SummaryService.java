@@ -148,6 +148,11 @@ public class SummaryService {
 
             int shortSummaryCount = 0;
             for (LogTask task : dayTasks) {
+                if (!TaskDurationUtil.isWorkTask(task)) {
+                    // Istirahat tampil di linimasa, tetapi bukan durasi kerja.
+                    continue;
+                }
+
                 int duration = TaskDurationUtil.minutesOf(task);
                 minutesByType.merge(task.getTaskTypeId(), duration, Integer::sum);
                 minutesByProject.merge(task.getProjectId(), duration, Integer::sum);

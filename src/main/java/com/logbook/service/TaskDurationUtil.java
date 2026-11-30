@@ -21,6 +21,14 @@ public final class TaskDurationUtil {
     }
 
     /**
+     * Istirahat disimpan sebagai task, tetapi bukan pekerjaan: ia tidak punya
+     * proyek maupun status pekerjaan sehingga tidak masuk total jam kerja.
+     */
+    public static boolean isWorkTask(LogTask task) {
+        return task != null && task.getProjectId() != null && task.getWorkStatusId() != null;
+    }
+
+    /**
      * Panjang gabungan rentang task dalam satu hari. Task yang berjalan bersamaan
      * dihitung sekali.
      */
@@ -31,8 +39,14 @@ public final class TaskDurationUtil {
 
         List<int[]> intervals = new ArrayList<>();
         for (LogTask task : tasks) {
+            if (!isWorkTask(task)) {
+                continue;
+            }
             int start = task.getStartMinute() == null ? 0 : task.getStartMinute();
             intervals.add(new int[]{start, start + minutesOf(task)});
+        }
+        if (intervals.isEmpty()) {
+            return 0;
         }
         intervals.sort(Comparator.comparingInt(interval -> interval[0]));
 
