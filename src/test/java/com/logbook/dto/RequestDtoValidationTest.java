@@ -12,7 +12,6 @@ import java.time.LocalTime;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RequestDtoValidationTest {
@@ -70,16 +69,9 @@ class RequestDtoValidationTest {
     }
 
     @Test
-    void settingsRequestRejectsWorkStartNotBeforeWorkEnd() {
-        Set<String> after = messages(validator.validate(
-                new SettingsRequest(LocalTime.of(18, 0), LocalTime.of(9, 0), null)
-        ));
-        assertTrue(after.contains("Jam mulai harus lebih awal dari jam selesai"));
-
-        Set<String> same = messages(validator.validate(
-                new SettingsRequest(LocalTime.of(9, 0), LocalTime.of(9, 0), null)
-        ));
-        assertFalse(same.isEmpty());
-        assertTrue(same.contains("Jam mulai harus lebih awal dari jam selesai"));
+    void settingsRequestAcceptsNightShiftWorkHours() {
+        assertTrue(validator.validate(
+                new SettingsRequest(LocalTime.of(20, 0), LocalTime.of(3, 0), null)
+        ).isEmpty());
     }
 }

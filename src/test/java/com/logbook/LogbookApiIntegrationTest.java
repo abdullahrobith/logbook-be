@@ -2356,20 +2356,21 @@ class LogbookApiIntegrationTest {
     }
 
     @Test
-    void putSettingsRejectsWorkStartAfterWorkEnd() throws Exception {
+    void putSettingsAcceptsNightShiftWorkHours() throws Exception {
         mockMvc.perform(
                 put("/api/settings")
                         .session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                    "workStart": "18:00",
-                                    "workEnd": "09:00"
+                                    "workStart": "20:00",
+                                    "workEnd": "03:00"
                                 }
                                 """)
         )
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.message").value("Jam mulai harus lebih awal dari jam selesai"));
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.workStart").value("20:00"))
+        .andExpect(jsonPath("$.workEnd").value("03:00"));
     }
 
     private MockHttpSession loginAs(String email) throws Exception {
