@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpSession;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -73,5 +74,39 @@ public class ProjectManagementController {
         log.info("Menerima request tugaskan proyek {} oleh User ID {} ({})",
                 projectId, actor.getId(), actor.getEmail());
         return service.assignProject(actor, projectId, request);
+    }
+
+    @DeleteMapping("/projects/{projectId}")
+    public ResponseEntity<Void> deleteProject(
+            @PathVariable Long projectId,
+            HttpSession session
+    ) {
+        User actor = roleService.requireAdmin(session);
+        if (projectId == null || projectId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID proyek tidak valid");
+        }
+        log.info("Menerima request hapus proyek {} oleh User ID {} ({})",
+                projectId, actor.getId(), actor.getEmail());
+        service.deleteProject(actor, projectId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/projects/{projectId}/talents/{talentId}")
+    public ResponseEntity<Void> unassignTalentFromProject(
+            @PathVariable Long projectId,
+            @PathVariable Long talentId,
+            HttpSession session
+    ) {
+        User actor = roleService.requireSupervisorOrAdmin(session);
+        if (projectId == null || projectId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID proyek tidak valid");
+        }
+        if (talentId == null || talentId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID talent tidak valid");
+        }
+        log.info("Menerima request hapus proyek {} dari talent {} oleh User ID {} ({})",
+                projectId, talentId, actor.getId(), actor.getEmail());
+        service.unassignTalentFromProject(actor, projectId, talentId);
+        return ResponseEntity.noContent().build();
     }
 }

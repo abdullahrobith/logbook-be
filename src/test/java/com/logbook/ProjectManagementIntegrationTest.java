@@ -22,6 +22,7 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -119,6 +120,309 @@ class ProjectManagementIntegrationTest {
     }
 
     @Test
+    void adminCanDeleteProjectWithoutTasks() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.hapus." + suffix + "@contoh.id", "Admin Hapus", true, null);
+        long talentId = insertUser(
+                "talent.hapus." + suffix + "@contoh.id", "Talent Hapus", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Hapus %s",
+                                  "clientName": "Client Hapus %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d]
+                                }
+                                """.formatted(suffix, suffix, talentId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}", projectId)
+                        .session(adminSession))
+                .andExpect(status().isNoContent());
+
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, projectId));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM project_members
+                WHERE project_id = ? AND left_at IS NULL
+                """,
+                Integer.class,
+                projectId
+        ));
+    }
+
+    @Test
+    void adminCanDeleteProjectWithTasksWithoutChangingTasks() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.hapus.task." + suffix + "@contoh.id", "Admin Hapus Task", true, null);
+
+        int taskCountBefore = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM log_tasks WHERE project_id = ?",
+                Integer.class,
+                EXISTING_PROJECT_ID
+        );
+        String summaryBefore = jdbcTemplate.queryForObject(
+                """
+                SELECT summary FROM log_tasks
+                WHERE project_id = ? ORDER BY id LIMIT 1
+                """,
+                String.class,
+                EXISTING_PROJECT_ID
+        );
+        String projectNameBefore = jdbcTemplate.queryForObject(
+                "SELECT name FROM projects WHERE id = ?",
+                String.class,
+                EXISTING_PROJECT_ID
+        );
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}",
+                        EXISTING_PROJECT_ID)
+                        .session(adminSession))
+                .andExpect(status().isNoContent());
+
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, EXISTING_PROJECT_ID));
+        assertEquals(projectNameBefore, jdbcTemplate.queryForObject(
+                "SELECT name FROM projects WHERE id = ?", String.class, EXISTING_PROJECT_ID));
+        assertEquals(taskCountBefore, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM log_tasks WHERE project_id = ?",
+                Integer.class,
+                EXISTING_PROJECT_ID
+        ));
+        assertEquals(summaryBefore, jdbcTemplate.queryForObject(
+                """
+                SELECT summary FROM log_tasks
+                WHERE project_id = ? ORDER BY id LIMIT 1
+                """,
+                String.class,
+                EXISTING_PROJECT_ID
+        ));
+    }
+
+    @Test
+    void supervisorCannotDeleteProjectEvenWithOwnTalents() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String supervisorEmail = "atasan.hapus." + suffix + "@contoh.id";
+        insertUser(supervisorEmail, "Atasan Hapus", false, null);
+        long teamTalentId = insertUser(
+                "tim.hapus." + suffix + "@contoh.id", "Talent Tim Hapus", false, supervisorEmail);
+        MockHttpSession supervisorSession = loginExisting(supervisorEmail);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(supervisorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Tim %s",
+                                  "clientName": "Client Tim %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d]
+                                }
+                                """.formatted(suffix, suffix, teamTalentId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}", projectId)
+                        .session(supervisorSession))
+                .andExpect(status().isForbidden());
+
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, projectId));
+    }
+
+    @Test
+    void supervisorCannotDeleteProjectWithTalentOutsideTeam() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.hapus.luar." + suffix + "@contoh.id", "Admin Hapus Luar", true, null);
+        String supervisorEmail = "atasan.hapus.luar." + suffix + "@contoh.id";
+        insertUser(supervisorEmail, "Atasan Hapus Luar", false, null);
+        long teamTalentId = insertUser(
+                "tim.hapus.luar." + suffix + "@contoh.id", "Talent Tim", false, supervisorEmail);
+        long outsiderId = insertUser(
+                "luar.hapus." + suffix + "@contoh.id", "Talent Luar", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Campuran %s",
+                                  "clientName": "Client Campuran %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, teamTalentId, outsiderId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+        MockHttpSession supervisorSession = loginExisting(supervisorEmail);
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}", projectId)
+                        .session(supervisorSession))
+                .andExpect(status().isForbidden());
+
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, projectId));
+    }
+
+    @Test
+    void adminCanUnassignTalentFromProjectButKeepProjectActive() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.lepas." + suffix + "@contoh.id", "Admin Lepas", true, null);
+        long talentAId = insertUser(
+                "talent.a.lepas." + suffix + "@contoh.id", "Talent A", false, null);
+        long talentBId = insertUser(
+                "talent.b.lepas." + suffix + "@contoh.id", "Talent B", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Lepas %s",
+                                  "clientName": "Client Lepas %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, talentAId, talentBId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        projectId, talentAId)
+                        .session(adminSession))
+                .andExpect(status().isNoContent());
+
+        assertEquals(0, countMembers(projectId, talentAId));
+        assertEquals(1, countMembers(projectId, talentBId));
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, projectId));
+    }
+
+    @Test
+    void unassignTalentWithoutMembershipIsRejected() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.lepas.gagal." + suffix + "@contoh.id", "Admin Lepas Gagal", true, null);
+        long assignedTalentId = insertUser(
+                "talent.lepas.ada." + suffix + "@contoh.id", "Talent Ada", false, null);
+        long unassignedTalentId = insertUser(
+                "talent.lepas.tiada." + suffix + "@contoh.id", "Talent Tiada", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Lepas Gagal %s",
+                                  "clientName": "Client Lepas Gagal %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d]
+                                }
+                                """.formatted(suffix, suffix, assignedTalentId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        projectId, unassignedTalentId)
+                        .session(adminSession))
+                .andExpect(status().isNotFound());
+
+        assertEquals(1, countMembers(projectId, assignedTalentId));
+    }
+
+    @Test
+    void supervisorCanUnassignOwnTalentFromProject() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String supervisorEmail = "atasan.lepas." + suffix + "@contoh.id";
+        insertUser(supervisorEmail, "Atasan Lepas", false, null);
+        long teamTalentId = insertUser(
+                "tim.lepas." + suffix + "@contoh.id", "Talent Tim Lepas", false, supervisorEmail);
+        MockHttpSession supervisorSession = loginExisting(supervisorEmail);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(supervisorSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Tim Lepas %s",
+                                  "clientName": "Client Tim Lepas %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d]
+                                }
+                                """.formatted(suffix, suffix, teamTalentId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        projectId, teamTalentId)
+                        .session(supervisorSession))
+                .andExpect(status().isNoContent());
+
+        assertEquals(0, countMembers(projectId, teamTalentId));
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject(
+                "SELECT is_active FROM projects WHERE id = ?", Boolean.class, projectId));
+    }
+
+    @Test
+    void supervisorCannotUnassignTalentOutsideTeam() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        MockHttpSession adminSession = loginAsNewUser(
+                "admin.lepas.luar." + suffix + "@contoh.id", "Admin Lepas Luar", true, null);
+        String supervisorEmail = "atasan.lepas.luar." + suffix + "@contoh.id";
+        insertUser(supervisorEmail, "Atasan Lepas Luar", false, null);
+        long teamTalentId = insertUser(
+                "tim.lepas.luar." + suffix + "@contoh.id", "Talent Tim", false, supervisorEmail);
+        long outsiderId = insertUser(
+                "luar.lepas." + suffix + "@contoh.id", "Talent Luar", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Campuran Lepas %s",
+                                  "clientName": "Client Campuran Lepas %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, teamTalentId, outsiderId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+        MockHttpSession supervisorSession = loginExisting(supervisorEmail);
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        projectId, outsiderId)
+                        .session(supervisorSession))
+                .andExpect(status().isForbidden());
+
+        assertEquals(1, countMembers(projectId, outsiderId));
+        assertEquals(1, countMembers(projectId, teamTalentId));
+    }
+
+    @Test
     void supervisorCanOnlyAssignTalentInTheirTeam() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String supervisorEmail = "atasan.proyek." + suffix + "@contoh.id";
@@ -180,6 +484,14 @@ class ProjectManagementIntegrationTest {
         mockMvc.perform(get("/api/project-management/projects").session(talentSession))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/project-management/clients").session(talentSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}",
+                        EXISTING_PROJECT_ID)
+                        .session(talentSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        EXISTING_PROJECT_ID, talentId)
+                        .session(talentSession))
                 .andExpect(status().isForbidden());
     }
 

@@ -139,6 +139,45 @@ public class ProjectManagementService {
         return requireManagedProject(actor, projectId);
     }
 
+    @Transactional
+    public void deleteProject(User actor, Long projectId) {
+        if (projectId == null || projectId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID proyek tidak valid");
+        }
+        if (!actor.isAdmin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Hanya admin yang dapat menghapus proyek");
+        }
+        if (!repository.existsActiveProject(projectId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan");
+        }
+
+        repository.deactivateProject(projectId);
+        log.info("Proyek ID {} dinonaktifkan oleh User ID {}", projectId, actor.getId());
+    }
+
+    @Transactional
+    public void unassignTalentFromProject(User actor, Long projectId, Long talentId) {
+        if (projectId == null || projectId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID proyek tidak valid");
+        }
+        if (talentId == null || talentId <= 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ID talent tidak valid");
+        }
+        if (!repository.existsActiveProject(projectId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan");
+        }
+
+        requireAssignableTalent(actor, talentId);
+
+        if (!repository.hasActiveMembership(projectId, talentId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Talent tidak ditugaskan pada proyek ini");
+        }
+
+        repository.unassign(projectId, talentId);
+        log.info("Proyek ID {} dihapus dari talent ID {} oleh User ID {}",
+                projectId, talentId, actor.getId());
+    }
+
     private List<User> requireTalents(User actor, List<Long> talentIds) {
         if (talentIds == null || talentIds.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Pilih minimal satu talent");

@@ -119,6 +119,20 @@ public class ProjectManagementRepository {
         );
     }
 
+    public void deactivateProject(long projectId) {
+        jdbcTemplate.update(
+                "UPDATE projects SET is_active = false WHERE id = ?",
+                projectId
+        );
+        jdbcTemplate.update(
+                """
+                UPDATE project_members SET left_at = CURRENT_DATE
+                WHERE project_id = ? AND left_at IS NULL
+                """,
+                projectId
+        );
+    }
+
     public void assign(Long projectId, Long userId) {
         jdbcTemplate.update(
                 """
@@ -126,6 +140,30 @@ public class ProjectManagementRepository {
                 VALUES (?, ?, CURRENT_DATE, NULL)
                 ON CONFLICT (project_id, user_id)
                 DO UPDATE SET left_at = NULL
+                """,
+                projectId,
+                userId
+        );
+    }
+
+    public boolean hasActiveMembership(long projectId, long userId) {
+        Integer count = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*) FROM project_members
+                WHERE project_id = ? AND user_id = ? AND left_at IS NULL
+                """,
+                Integer.class,
+                projectId,
+                userId
+        );
+        return count != null && count > 0;
+    }
+
+    public void unassign(long projectId, long userId) {
+        jdbcTemplate.update(
+                """
+                UPDATE project_members SET left_at = CURRENT_DATE
+                WHERE project_id = ? AND user_id = ? AND left_at IS NULL
                 """,
                 projectId,
                 userId
