@@ -210,7 +210,7 @@ public class ProjectManagementService {
     }
 
     private ManagedProjectResponse requireManagedProject(User actor, long projectId) {
-        return listProjects(actor).stream()
+        return listProjects(actor, false).stream()
                 .filter(project -> project.projectId().equals(projectId))
                 .findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan"));
