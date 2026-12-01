@@ -50,11 +50,11 @@ public class ProjectManagementService {
     }
 
     @Transactional(readOnly = true)
-    public List<ManagedProjectResponse> listProjects(User actor) {
+    public List<ManagedProjectResponse> listProjects(User actor, boolean restrictToSupervisor) {
         Map<Long, List<ManagedTalentResponse>> talentsByProject = new HashMap<>();
 
         for (ProjectManagementRepository.MemberRow member : repository.findActiveMembers()) {
-            if (!canSeeMember(actor, member)) {
+            if (!canSeeMember(actor, member, restrictToSupervisor)) {
                 continue;
             }
             talentsByProject.computeIfAbsent(member.projectId(), ignored -> new ArrayList<>())
@@ -74,12 +74,13 @@ public class ProjectManagementService {
                         project.color(),
                         talentsByProject.getOrDefault(project.projectId(), List.of())
                 ))
+                .filter(project -> !restrictToSupervisor || !project.talents().isEmpty())
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<ManagedTalentResponse> listTalents(User actor) {
-        List<User> talents = actor.isAdmin()
+    public List<ManagedTalentResponse> listTalents(User actor, boolean restrictToSupervisor) {
+        List<User> talents = (actor.isAdmin() && !restrictToSupervisor)
                 ? userRepository.findByActiveTrueAndAdminFalseOrderByFullNameAsc()
                 : userRepository
                         .findByEmailAtasanIgnoreCaseAndActiveTrueOrderByFullNameAsc(actor.getEmail())
@@ -215,11 +216,13 @@ public class ProjectManagementService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan"));
     }
 
-    private boolean canSeeMember(User actor, ProjectManagementRepository.MemberRow member) {
-        return actor.isAdmin()
-                || (actor.getEmail() != null
+    private boolean canSeeMember(User actor, ProjectManagementRepository.MemberRow member, boolean restrictToSupervisor) {
+        if (actor.isAdmin() && !restrictToSupervisor) {
+            return true;
+        }
+        return actor.getEmail() != null
                 && member.emailAtasan() != null
-                && member.emailAtasan().equalsIgnoreCase(actor.getEmail()));
+                && member.emailAtasan().equalsIgnoreCase(actor.getEmail());
     }
 
     private String requireText(String value, String label, int maxLength) {

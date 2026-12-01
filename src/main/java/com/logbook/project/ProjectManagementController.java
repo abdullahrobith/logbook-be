@@ -40,15 +40,23 @@ public class ProjectManagementController {
     }
 
     @GetMapping("/projects")
-    public List<ManagedProjectResponse> listProjects(HttpSession session) {
+    public List<ManagedProjectResponse> listProjects(
+            @jakarta.annotation.Nullable String audience,
+            HttpSession session
+    ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
-        return service.listProjects(actor);
+        boolean restrictToSupervisor = "atasan".equalsIgnoreCase(audience);
+        return service.listProjects(actor, restrictToSupervisor);
     }
 
     @GetMapping("/talents")
-    public List<ManagedTalentResponse> listTalents(HttpSession session) {
+    public List<ManagedTalentResponse> listTalents(
+            @jakarta.annotation.Nullable String audience,
+            HttpSession session
+    ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
-        return service.listTalents(actor);
+        boolean restrictToSupervisor = "atasan".equalsIgnoreCase(audience);
+        return service.listTalents(actor, restrictToSupervisor);
     }
 
     @PostMapping("/projects")
