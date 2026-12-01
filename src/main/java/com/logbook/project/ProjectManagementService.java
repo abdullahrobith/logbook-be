@@ -39,6 +39,17 @@ public class ProjectManagementService {
     }
 
     @Transactional(readOnly = true)
+    public List<ManagedClientResponse> listClients() {
+        return repository.findActiveClients().stream()
+                .map(client -> new ManagedClientResponse(
+                        client.clientId(),
+                        client.clientName(),
+                        client.color()
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<ManagedProjectResponse> listProjects(User actor) {
         Map<Long, List<ManagedTalentResponse>> talentsByProject = new HashMap<>();
 

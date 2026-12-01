@@ -32,6 +32,12 @@ public class ProjectManagementController {
         this.service = service;
     }
 
+    @GetMapping("/clients")
+    public List<ManagedClientResponse> listClients(HttpSession session) {
+        roleService.requireSupervisorOrAdmin(session);
+        return service.listClients();
+    }
+
     @GetMapping("/projects")
     public List<ManagedProjectResponse> listProjects(HttpSession session) {
         User actor = roleService.requireSupervisorOrAdmin(session);

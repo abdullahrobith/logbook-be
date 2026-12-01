@@ -86,6 +86,10 @@ class ProjectManagementIntegrationTest {
         assertEquals(clientName, jdbcTemplate.queryForObject(
                 "SELECT name FROM clients WHERE id = ?", String.class, clientId));
 
+        mockMvc.perform(get("/api/project-management/clients").session(adminSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].clientName", hasItem(clientName)));
+
         MockHttpSession talentSession = loginExisting(
                 "talent.proyek." + suffix + "@contoh.id");
         mockMvc.perform(get("/api/projects").session(talentSession))
@@ -174,6 +178,8 @@ class ProjectManagementIntegrationTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/project-management/projects").session(talentSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/project-management/clients").session(talentSession))
                 .andExpect(status().isForbidden());
     }
 

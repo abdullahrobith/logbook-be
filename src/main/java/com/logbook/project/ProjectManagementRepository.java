@@ -67,6 +67,21 @@ public class ProjectManagementRepository {
         return count != null && count > 0;
     }
 
+    public List<ClientRow> findActiveClients() {
+        return jdbcTemplate.query(
+                """
+                SELECT id, name, color FROM clients
+                WHERE is_active = true
+                ORDER BY name, id
+                """,
+                (rs, rowNum) -> new ClientRow(
+                        rs.getLong(1),
+                        rs.getString(2),
+                        rs.getString(3)
+                )
+        );
+    }
+
     public List<ProjectRow> findActiveProjects() {
         return jdbcTemplate.query(
                 """
@@ -116,6 +131,8 @@ public class ProjectManagementRepository {
                 userId
         );
     }
+
+    public record ClientRow(long clientId, String clientName, String color) {}
 
     public record ProjectRow(long projectId, String projectName, String clientName, String color) {}
 
