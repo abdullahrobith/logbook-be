@@ -226,7 +226,8 @@ public class ApprovalService {
                         dailyLog.getLogDate()
                 ),
                 deadlineService.deadlineFor(dailyLog.getUserId(), dailyLog.getLogDate()),
-                calendarService.describe(dailyLog.getUserId(), dailyLog.getLogDate())
+                calendarService.describe(dailyLog.getUserId(), dailyLog.getLogDate()),
+                java.util.Map.of()
         );
     }
 

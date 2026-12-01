@@ -53,7 +53,13 @@ public class DayDtoMapper {
     public DayDto toDayDto(DailyLog dailyLog) {
         List<LogTask> tasks = dailyLog.getTasks() == null ? List.of() : dailyLog.getTasks();
 
-        Map<Long, ProjectDto> projectInfo = projectInfoOf(tasks);
+        Set<Long> projectIds = tasks.stream()
+                .map(LogTask::getProjectId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, ProjectDto> projectInfo = projectRepository.findAllProjectInfoByIds(projectIds).stream()
+                .collect(Collectors.toMap(ProjectDto::project_id, p -> p, (a, b) -> a));
+
         List<TaskDto> taskDtos = toTaskDtos(tasks, projectInfo);
 
         // perProject: jumlah durasi penuh per proyek (SRS: perProject dan rekap per jenis = jumlah durasi penuh)
@@ -68,8 +74,8 @@ public class DayDtoMapper {
         }
         List<DayDto.PerProjectDto> perProject = minutesPerProject.entrySet().stream().map(e -> {
             ProjectDto p = perProjectInfo.get(e.getKey());
-            String name = p != null ? p.project_name() : null;
-            String color = p != null ? p.color() : null;
+            String name = p != null ? p.project_name() : "Proyek " + e.getKey();
+            String color = p != null ? p.color() : "#94a3b8";
             return new DayDto.PerProjectDto(name, color, e.getValue());
         }).toList();
 
@@ -170,15 +176,13 @@ public class DayDtoMapper {
     }
 
     private Map<Long, ProjectDto> projectInfoOf(List<LogTask> tasks) {
-        Map<Long, ProjectDto> projectInfo = new HashMap<>();
-        for (LogTask t : tasks) {
-            if (t.getProjectId() == null) {
-                continue;
-            }
-            projectInfo.computeIfAbsent(t.getProjectId(), id ->
-                    projectRepository.findProjectInfoById(id).orElse(null));
-        }
-        return projectInfo;
+        Set<Long> projectIds = tasks.stream()
+                .map(LogTask::getProjectId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        
+        return projectRepository.findAllProjectInfoByIds(projectIds).stream()
+                .collect(Collectors.toMap(ProjectDto::project_id, p -> p, (a, b) -> a));
     }
 
     private DayDto.RangeDto computeRange(Long userId, List<LogTask> tasks) {

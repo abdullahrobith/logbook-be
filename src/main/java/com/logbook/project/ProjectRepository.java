@@ -15,7 +15,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
                    "JOIN projects p ON pm.project_id = p.id " +
                    "JOIN clients c ON p.client_id = c.id " +
                    "WHERE pm.user_id = :userId AND pm.left_at IS NULL " +
-                   "AND p.is_active = true AND c.is_active = true " +
                    "ORDER BY pm.last_used_at DESC", nativeQuery = true)
     List<ProjectDto> findProjectsByUserId(@Param("userId") Long userId);
 
@@ -36,6 +35,14 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
         @Param("projectId") Long projectId,
         @Param("userId") Long userId
     );
+
+    @Query(value = """
+        SELECT p.id AS project_id, p.name AS project_name, c.name AS client_name, c.color AS color
+        FROM projects p
+        JOIN clients c ON p.client_id = c.id
+        WHERE p.id IN :projectIds
+        """, nativeQuery = true)
+    List<ProjectDto> findAllProjectInfoByIds(@Param("projectIds") java.util.Collection<Long> projectIds);
 
     @Query(value = """
         SELECT p.id AS project_id, p.name AS project_name, c.name AS client_name, c.color AS color

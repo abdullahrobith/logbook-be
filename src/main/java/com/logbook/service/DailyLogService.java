@@ -1,8 +1,11 @@
 package com.logbook.service;
 
+import com.logbook.project.ProjectDto;
+import com.logbook.project.ProjectRepository;
 import com.logbook.dto.DayDto;
 import com.logbook.dto.DailyLogResponse;
 import com.logbook.entity.DailyLog;
+import com.logbook.entity.LogTask;
 import com.logbook.exception.ApiException;
 import com.logbook.repository.DailyLogRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -29,6 +35,7 @@ public class DailyLogService {
     private final DeadlineService deadlineService;
     private final CalendarService calendarService;
     private final DayDtoMapper dayDtoMapper;
+    private final ProjectRepository projectRepository;
     private final Clock clock;
 
     @Autowired
@@ -37,12 +44,14 @@ public class DailyLogService {
             DeadlineService deadlineService,
             CalendarService calendarService,
             DayDtoMapper dayDtoMapper,
+            ProjectRepository projectRepository,
             Clock clock
     ) {
         this.dailyLogRepository = dailyLogRepository;
         this.deadlineService = deadlineService;
         this.calendarService = calendarService;
         this.dayDtoMapper = dayDtoMapper;
+        this.projectRepository = projectRepository;
         this.clock = clock;
     }
 
@@ -52,7 +61,7 @@ public class DailyLogService {
             CalendarService calendarService,
             Clock clock
     ) {
-        this(dailyLogRepository, deadlineService, calendarService, null, clock);
+        this(dailyLogRepository, deadlineService, calendarService, null, null, clock);
     }
 
     @Transactional(readOnly = true)
@@ -230,6 +239,14 @@ public class DailyLogService {
     }
 
     private DailyLogResponse toResponse(DailyLog dailyLog) {
+        Set<Long> projectIds = dailyLog.getTasks().stream()
+                .map(LogTask::getProjectId)
+                .filter(pid -> pid != null)
+                .collect(Collectors.toSet());
+        
+        Map<Long, ProjectDto> projectInfo = projectRepository.findAllProjectInfoByIds(projectIds).stream()
+                .collect(Collectors.toMap(ProjectDto::project_id, p -> p, (a, b) -> a));
+
         return DailyLogResponse.from(
                 dailyLog,
                 deadlineService.isEditable(
@@ -238,7 +255,8 @@ public class DailyLogService {
                         dailyLog.getLogDate()
                 ),
                 deadlineService.deadlineFor(dailyLog.getUserId(), dailyLog.getLogDate()),
-                calendarService.describe(dailyLog.getUserId(), dailyLog.getLogDate())
+                calendarService.describe(dailyLog.getUserId(), dailyLog.getLogDate()),
+                projectInfo
         );
     }
 

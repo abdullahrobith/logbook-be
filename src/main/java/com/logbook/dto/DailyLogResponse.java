@@ -4,13 +4,16 @@ package com.logbook.dto;
 import com.logbook.entity.DailyLog;
 import com.logbook.entity.LogTask;
 
+import com.logbook.project.ProjectDto;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public record DailyLogResponse(
         Long id,
@@ -36,7 +39,7 @@ public record DailyLogResponse(
             boolean editable,
             OffsetDateTime deadline
     ) {
-        return from(dailyLog, editable, deadline, DayInfoResponse.none());
+        return from(dailyLog, editable, deadline, DayInfoResponse.none(), Map.of());
     }
 
     public static DailyLogResponse from(
@@ -45,10 +48,26 @@ public record DailyLogResponse(
             OffsetDateTime deadline,
             DayInfoResponse day
     ) {
+        return from(dailyLog, editable, deadline, day, Map.of());
+    }
+
+    public static DailyLogResponse from(
+            DailyLog dailyLog,
+            boolean editable,
+            OffsetDateTime deadline,
+            DayInfoResponse day,
+            Map<Long, ProjectDto> projectInfo
+    ) {
         List<LogTask> logTasks = dailyLog.getTasks();
 
         List<TaskResponse> tasks = logTasks.stream()
-                .map(TaskResponse::from)
+                .map(t -> {
+                    ProjectDto p = projectInfo.get(t.getProjectId());
+                    if (p != null) {
+                        return TaskResponse.from(t, p.project_name(), p.client_name(), p.color());
+                    }
+                    return TaskResponse.from(t);
+                })
                 .toList();
 
         // Mengelompokkan task berdasarkan proyek.
@@ -67,13 +86,29 @@ public record DailyLogResponse(
         // Menghitung subtotal masing-masing proyek.
         List<ProjectResponse> projects = groupedTasks.entrySet()
                 .stream()
-                .map(entry -> new ProjectResponse(
-                        entry.getKey(),
+                .map(entry -> {
+                    Long pid = entry.getKey();
+                    ProjectDto p = projectInfo.get(pid);
+                    String name = p != null ? p.project_name() : "Proyek " + pid;
+                    String clientName = p != null ? p.client_name() : null;
+                    String color = p != null ? p.color() : "#94a3b8";
+                    
+                    return new ProjectResponse(
+                        pid,
+                        name,
+                        clientName,
+                        color,
                         calculateUnionDuration(entry.getValue()),
                         entry.getValue().stream()
-                                .map(TaskResponse::from)
+                                .map(t -> {
+                                    if (p != null) {
+                                        return TaskResponse.from(t, p.project_name(), p.client_name(), p.color());
+                                    }
+                                    return TaskResponse.from(t);
+                                })
                                 .toList()
-                ))
+                    );
+                })
                 .toList();
 
         // Menghitung total seluruh task tanpa menghitung
@@ -154,6 +189,9 @@ public record DailyLogResponse(
 
     public record ProjectResponse(
             Long projectId,
+            String projectName,
+            String clientName,
+            String color,
             Integer subtotalMinutes,
             List<TaskResponse> tasks
     ) {
@@ -162,6 +200,9 @@ public record DailyLogResponse(
     public record TaskResponse(
             Long id,
             Long projectId,
+            String projectName,
+            String clientName,
+            String color,
             Short taskTypeId,
             Short workStatusId,
             String ticket,
@@ -172,6 +213,10 @@ public record DailyLogResponse(
             String obstacle
     ) {
         public static TaskResponse from(LogTask task) {
+            return from(task, null, null, null);
+        }
+
+        public static TaskResponse from(LogTask task, String projectName, String clientName, String color) {
             Integer sm = task.getStartMinute();
             String st = null;
             if (sm != null) {
@@ -181,6 +226,9 @@ public record DailyLogResponse(
             return new TaskResponse(
                     task.getId(),
                     task.getProjectId(),
+                    projectName,
+                    clientName,
+                    color,
                     task.getTaskTypeId(),
                     task.getWorkStatusId(),
                     task.getTicket(),
