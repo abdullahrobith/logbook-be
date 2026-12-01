@@ -45,7 +45,7 @@ import java.util.Set;
 @Service
 public class DailyLogAutomationService {
 
-    private static final String STATUS_DRAFT = "DRAF";
+    private static final String STATUS_DRAF = "DRAF";
     private static final String STATUS_MISSED = "TERLEWAT";
     private static final short DEFAULT_WORK_SCHEDULE_ID = 1;
 

@@ -16,11 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 
-/**
- * Menjembatani sesi aplikasi (atribut {@code userId}) ke SecurityContext
- * Spring Security. Filter ini bisa dipakai di test slice yang tidak memuat
- * konfigurasi Security penuh, jadi tidak bergantung pada bean tambahan.
- */
 @Slf4j
 @Component
 public class SessionAuthenticationFilter extends OncePerRequestFilter {
@@ -31,6 +26,14 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
+        
+        // ⚠️ TAMBAHKAN 4 BARIS INI (Bypass OPTIONS)
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        // ------------------------------------
+
         HttpSession session = request.getSession(false);
         Object userId = session == null ? null : session.getAttribute(AuthService.SESSION_USER_ID);
         log.debug("SessionAuthenticationFilter uri={} session={} userId={} existingAuth={}",

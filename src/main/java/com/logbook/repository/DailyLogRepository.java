@@ -117,4 +117,6 @@ public interface DailyLogRepository extends JpaRepository<DailyLog, Long> {
             @Param("status") String status,
             @Param("now") OffsetDateTime now
     );
+
+    List<DailyLog> findByUserIdAndLogDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
 }
