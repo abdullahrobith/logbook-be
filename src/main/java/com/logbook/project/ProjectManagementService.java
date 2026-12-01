@@ -203,12 +203,17 @@ public class ProjectManagementService {
         if (talent.isAdmin()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Admin tidak dapat diberi proyek");
         }
-        if (restrictToSupervisor && !actor.isAdmin() && !roleService.isSupervisorOf(actor, talent)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
-        }
-        if (!actor.isAdmin() && !roleService.isSupervisorOf(actor, talent)) {
-             // Fallback: If not restrictToSupervisor but still not admin, must be supervisor
-            throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
+        
+        // If we are in supervisor mode (atasan), restrict even if the actor is an admin.
+        if (restrictToSupervisor) {
+            if (!roleService.isSupervisorOf(actor, talent)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
+            }
+        } else {
+            // Admin mode: admin can do anything, supervisors only their own.
+            if (!actor.isAdmin() && !roleService.isSupervisorOf(actor, talent)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
+            }
         }
         return talent;
     }
