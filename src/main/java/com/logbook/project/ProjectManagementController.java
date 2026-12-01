@@ -103,6 +103,7 @@ public class ProjectManagementController {
     public ResponseEntity<Void> unassignTalentFromProject(
             @PathVariable Long projectId,
             @PathVariable Long talentId,
+            @jakarta.annotation.Nullable String audience,
             HttpSession session
     ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
@@ -112,9 +113,10 @@ public class ProjectManagementController {
         if (talentId == null || talentId <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "ID talent tidak valid");
         }
+        boolean restrictToSupervisor = "atasan".equalsIgnoreCase(audience);
         log.info("Menerima request hapus proyek {} dari talent {} oleh User ID {} ({})",
                 projectId, talentId, actor.getId(), actor.getEmail());
-        service.unassignTalentFromProject(actor, projectId, talentId);
+        service.unassignTalentFromProject(actor, projectId, talentId, restrictToSupervisor);
         return ResponseEntity.noContent().build();
     }
 }

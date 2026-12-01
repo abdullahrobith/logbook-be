@@ -107,7 +107,7 @@ public class ProjectManagementService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Warna harus berupa kode hex seperti #1565C0");
         }
 
-        List<User> talents = requireTalents(actor, request.talentIds());
+        List<User> talents = requireTalents(actor, request.talentIds(), false);
 
         Long clientId = repository.findActiveClientIdByName(clientName)
                 .orElseGet(() -> repository.createClient(clientName, color));
@@ -132,7 +132,7 @@ public class ProjectManagementService {
             throw new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan");
         }
 
-        List<User> talents = requireTalents(actor, request.talentIds());
+        List<User> talents = requireTalents(actor, request.talentIds(), false);
         talents.forEach(talent -> repository.assign(projectId, talent.getId()));
 
         log.info("Proyek ID {} ditugaskan ke {} talent oleh User ID {}",
@@ -157,7 +157,7 @@ public class ProjectManagementService {
     }
 
     @Transactional
-    public void unassignTalentFromProject(User actor, Long projectId, Long talentId) {
+    public void unassignTalentFromProject(User actor, Long projectId, Long talentId, boolean restrictToSupervisor) {
         if (projectId == null || projectId <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "ID proyek tidak valid");
         }
@@ -168,7 +168,7 @@ public class ProjectManagementService {
             throw new ApiException(HttpStatus.NOT_FOUND, "Proyek tidak ditemukan");
         }
 
-        requireAssignableTalent(actor, talentId);
+        requireAssignableTalent(actor, talentId, restrictToSupervisor);
 
         if (!repository.hasActiveMembership(projectId, talentId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Talent tidak ditugaskan pada proyek ini");
@@ -179,7 +179,7 @@ public class ProjectManagementService {
                 projectId, talentId, actor.getId());
     }
 
-    private List<User> requireTalents(User actor, List<Long> talentIds) {
+    private List<User> requireTalents(User actor, List<Long> talentIds, boolean restrictToSupervisor) {
         if (talentIds == null || talentIds.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Pilih minimal satu talent");
         }
@@ -191,19 +191,23 @@ public class ProjectManagementService {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Talent tidak valid");
             }
             if (uniqueIds.add(talentId)) {
-                talents.add(requireAssignableTalent(actor, talentId));
+                talents.add(requireAssignableTalent(actor, talentId, restrictToSupervisor));
             }
         }
         return talents;
     }
 
-    private User requireAssignableTalent(User actor, Long talentId) {
+    private User requireAssignableTalent(User actor, Long talentId, boolean restrictToSupervisor) {
         User talent = roleService.requireCanViewTalent(actor, talentId);
 
         if (talent.isAdmin()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Admin tidak dapat diberi proyek");
         }
+        if (restrictToSupervisor && !actor.isAdmin() && !roleService.isSupervisorOf(actor, talent)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
+        }
         if (!actor.isAdmin() && !roleService.isSupervisorOf(actor, talent)) {
+             // Fallback: If not restrictToSupervisor but still not admin, must be supervisor
             throw new ApiException(HttpStatus.FORBIDDEN, "Tidak memiliki akses ke talent ini");
         }
         return talent;
