@@ -423,6 +423,43 @@ class ProjectManagementIntegrationTest {
     }
 
     @Test
+    void adminSupervisorCannotUnassignOutsideTeamInAtasanScope() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String adminEmail = "admin.atasan.lepas." + suffix + "@contoh.id";
+        MockHttpSession adminSession = loginAsNewUser(
+                adminEmail, "Admin Atasan Lepas", true, null);
+        long teamTalentId = insertUser(
+                "tim.admin.atasan." + suffix + "@contoh.id", "Talent Tim", false, adminEmail);
+        long outsiderId = insertUser(
+                "luar.admin.atasan." + suffix + "@contoh.id", "Talent Luar", false, null);
+
+        MvcResult result = mockMvc.perform(post("/api/project-management/projects")
+                        .session(adminSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Proyek Admin Atasan %s",
+                                  "clientName": "Client Admin Atasan %s",
+                                  "color": "#1565C0",
+                                  "talentIds": [%d, %d]
+                                }
+                                """.formatted(suffix, suffix, teamTalentId, outsiderId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long projectId = new ObjectMapper().readTree(result.getResponse().getContentAsString())
+                .get("projectId").asLong();
+
+        mockMvc.perform(delete("/api/project-management/projects/{projectId}/talents/{talentId}",
+                        projectId, outsiderId)
+                        .queryParam("audience", "atasan")
+                        .session(adminSession))
+                .andExpect(status().isForbidden());
+
+        assertEquals(1, countMembers(projectId, outsiderId));
+        assertEquals(1, countMembers(projectId, teamTalentId));
+    }
+
+    @Test
     void supervisorCanOnlyAssignTalentInTheirTeam() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String supervisorEmail = "atasan.proyek." + suffix + "@contoh.id";

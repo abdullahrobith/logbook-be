@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,7 +42,7 @@ public class ProjectManagementController {
 
     @GetMapping("/projects")
     public List<ManagedProjectResponse> listProjects(
-            @jakarta.annotation.Nullable String audience,
+            @RequestParam(name = "audience", required = false) String audience,
             HttpSession session
     ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
@@ -51,7 +52,7 @@ public class ProjectManagementController {
 
     @GetMapping("/talents")
     public List<ManagedTalentResponse> listTalents(
-            @jakarta.annotation.Nullable String audience,
+            @RequestParam(name = "audience", required = false) String audience,
             HttpSession session
     ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
@@ -103,7 +104,7 @@ public class ProjectManagementController {
     public ResponseEntity<Void> unassignTalentFromProject(
             @PathVariable Long projectId,
             @PathVariable Long talentId,
-            @jakarta.annotation.Nullable String audience,
+            @RequestParam(name = "audience", required = false) String audience,
             HttpSession session
     ) {
         User actor = roleService.requireSupervisorOrAdmin(session);
