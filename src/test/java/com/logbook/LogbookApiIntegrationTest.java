@@ -1421,6 +1421,28 @@ class LogbookApiIntegrationTest {
     }
 
     @Test
+    void teamListAcceptsCustomDate() throws Exception {
+        insertUser("atasan.tanggal.tim@contoh.id", "Atasan Tanggal Tim", false);
+        jdbcTemplate.update(
+                "UPDATE users SET email_atasan = ? WHERE id = 2",
+                "atasan.tanggal.tim@contoh.id"
+        );
+
+        MockHttpSession supervisorSession = loginAs("atasan.tanggal.tim@contoh.id");
+
+        mockMvc.perform(get("/api/team")
+                        .param("scope", "ATASAN")
+                        .param("date", DAILY_LOG_DATE)
+                        .session(supervisorSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].userId").value(2))
+                .andExpect(jsonPath("$[0].date").value(DAILY_LOG_DATE))
+                .andExpect(jsonPath("$[0].status").value("DRAF"))
+                .andExpect(jsonPath("$[0].totalDurationMinutes").value(180));
+    }
+
+    @Test
     void adminSeesEveryoneInTeamList() throws Exception {
         insertUser("admin.tim.api@contoh.id", "Admin Tim API", true);
 

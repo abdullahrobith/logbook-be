@@ -11,8 +11,10 @@ import com.logbook.repository.DailyLogRepository;
 import com.logbook.repository.PendingDayCountProjection;
 import com.logbook.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -27,8 +29,8 @@ import java.util.stream.Collectors;
  * <p>Cakupan ATASAN hanya melihat pengguna aktif yang email_atasan-nya adalah
  * email dirinya; cakupan ADMIN melihat seluruh pengguna aktif. Cakupan diberikan
  * eksplisit oleh pemanggil agar pengguna berperan ganda tidak tertukar. Status
- * dan total jam berasal dari Daily Log hari ini, sedangkan pendingDays
- * menghitung seluruh Daily Log berstatus MENUNGGU.</p>
+ * dan total jam berasal dari Daily Log pada tanggal yang diminta (default hari
+ * ini), sedangkan pendingDays menghitung seluruh Daily Log berstatus MENUNGGU.</p>
  */
 @Slf4j
 @Service
@@ -53,6 +55,15 @@ public class TeamService {
 
     @Transactional(readOnly = true)
     public List<TeamMemberResponse> getTeam(User actor, TeamScope scope) {
+        return getTeam(actor, scope, null);
+    }
+
+    /**
+     * Menyusun daftar Tim untuk tanggal tertentu. Bila {@code date} null,
+     * dipakai tanggal hari ini. Tanggal setelah hari ini ditolak.
+     */
+    @Transactional(readOnly = true)
+    public List<TeamMemberResponse> getTeam(User actor, TeamScope scope, LocalDate date) {
         List<User> members = scope == TeamScope.ADMIN
                 ? userRepository.findByActiveTrueOrderByFullNameAsc()
                 : userRepository.findByEmailAtasanIgnoreCaseAndActiveTrueOrderByFullNameAsc(
@@ -65,12 +76,21 @@ public class TeamService {
         }
 
         LocalDate today = LocalDate.now(clock);
+        LocalDate targetDate = date == null ? today : date;
+
+        if (targetDate.isAfter(today)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Tanggal tidak boleh melebihi hari ini"
+            );
+        }
+
         List<Long> memberIds = members.stream()
                 .map(User::getId)
                 .toList();
 
-        Map<Long, DailyLog> todayLogs = dailyLogRepository
-                .findByUserIdInAndLogDate(memberIds, today)
+        Map<Long, DailyLog> targetLogs = dailyLogRepository
+                .findByUserIdInAndLogDate(memberIds, targetDate)
                 .stream()
                 .collect(Collectors.toMap(DailyLog::getUserId, Function.identity()));
 
@@ -85,14 +105,14 @@ public class TeamService {
         List<TeamMemberResponse> responses = members.stream()
                 .map(member -> toResponse(
                         member,
-                        today,
-                        todayLogs.get(member.getId()),
+                        targetDate,
+                        targetLogs.get(member.getId()),
                         pendingDays.getOrDefault(member.getId(), 0L)
                 ))
                 .toList();
 
-        log.info("Berhasil menyusun {} anggota tim (scope {}) untuk User ID {} ({})",
-                responses.size(), scope, actor.getId(), actor.getEmail());
+        log.info("Berhasil menyusun {} anggota tim (scope {}, tanggal {}) untuk User ID {} ({})",
+                responses.size(), scope, targetDate, actor.getId(), actor.getEmail());
         return responses;
     }
 

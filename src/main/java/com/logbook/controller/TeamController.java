@@ -43,17 +43,24 @@ public class TeamController {
         this.dailyLogService = dailyLogService;
     }
 
+    /**
+     * Daftar anggota tim beserta ringkasan Daily Log. Parameter {@code date}
+     * opsional (ISO {@code yyyy-MM-dd}); tanpa parameter berarti hari ini.
+     */
     @GetMapping
     public List<TeamMemberResponse> getTeam(
             @RequestParam(name = "scope", defaultValue = "ATASAN") TeamScope scope,
+            @RequestParam(name = "date", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date,
             HttpSession session
     ) {
         User actor = scope == TeamScope.ADMIN
                 ? roleService.requireAdmin(session)
                 : roleService.requireSupervisor(session);
-        log.info("Menerima request GET daftar tim (scope {}) oleh User ID {} ({})",
-                scope, actor.getId(), actor.getEmail());
-        return teamService.getTeam(actor, scope);
+        log.info("Menerima request GET daftar tim (scope {}{}) oleh User ID {} ({})",
+                scope, date != null ? ", tanggal " + date : "", actor.getId(), actor.getEmail());
+        return teamService.getTeam(actor, scope, date);
     }
 
     /**

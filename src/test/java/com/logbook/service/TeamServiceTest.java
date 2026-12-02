@@ -12,6 +12,8 @@ import com.logbook.repository.PendingDayCountProjection;
 import com.logbook.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -21,6 +23,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -136,6 +139,51 @@ class TeamServiceTest {
         assertEquals("MENUNGGU", response.status());
         assertEquals(90, response.totalDurationMinutes());
         assertEquals(2L, response.pendingDays());
+    }
+
+    @Test
+    void customDateUsesLogOnThatDate() {
+        User supervisor = user(10L, "atasan@contoh.id", "Atasan", false);
+        User member = user(1L, "rina@contoh.id", "Rina", false);
+        LocalDate date = LocalDate.of(2026, 11, 9);
+        DailyLog selectedLog = dailyLog(7L, 1L, "MENUNGGU", List.of(
+                task(540, (short) 60),
+                task(570, (short) 60)
+        ));
+
+        when(userRepository.findByEmailAtasanIgnoreCaseAndActiveTrueOrderByFullNameAsc(
+                "atasan@contoh.id"
+        )).thenReturn(List.of(member));
+        when(dailyLogRepository.findByUserIdInAndLogDate(List.of(1L), date))
+                .thenReturn(List.of(selectedLog));
+        when(dailyLogRepository.countByUserIdInAndStatus(List.of(1L), "MENUNGGU"))
+                .thenReturn(List.of());
+
+        TeamMemberResponse response = service.getTeam(supervisor, TeamScope.ATASAN, date).get(0);
+
+        assertEquals(date, response.date());
+        assertEquals(7L, response.dailyLogId());
+        assertEquals("MENUNGGU", response.status());
+        assertEquals(90, response.totalDurationMinutes());
+        verify(dailyLogRepository).findByUserIdInAndLogDate(List.of(1L), date);
+    }
+
+    @Test
+    void rejectsDateAfterToday() {
+        User supervisor = user(10L, "atasan@contoh.id", "Atasan", false);
+        User member = user(1L, "rina@contoh.id", "Rina", false);
+
+        when(userRepository.findByEmailAtasanIgnoreCaseAndActiveTrueOrderByFullNameAsc(
+                "atasan@contoh.id"
+        )).thenReturn(List.of(member));
+
+        ResponseStatusException error = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getTeam(supervisor, TeamScope.ATASAN, LocalDate.of(2026, 11, 12))
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(dailyLogRepository, never()).findByUserIdInAndLogDate(any(), any());
     }
 
     @Test

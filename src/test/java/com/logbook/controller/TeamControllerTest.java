@@ -28,6 +28,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,7 +61,7 @@ class TeamControllerTest {
         supervisor.setEmail("atasan@contoh.id");
 
         when(roleService.requireSupervisor(any())).thenReturn(supervisor);
-        when(teamService.getTeam(supervisor, TeamScope.ATASAN)).thenReturn(List.of());
+        when(teamService.getTeam(supervisor, TeamScope.ATASAN, null)).thenReturn(List.of());
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("USER_ID", 2L);
@@ -70,13 +71,34 @@ class TeamControllerTest {
     }
 
     @Test
+    void getTeamShouldForwardCustomDate() throws Exception {
+        User supervisor = new User();
+        supervisor.setId(2L);
+        supervisor.setEmail("atasan@contoh.id");
+
+        LocalDate date = LocalDate.of(2026, 10, 29);
+        when(roleService.requireSupervisor(any())).thenReturn(supervisor);
+        when(teamService.getTeam(supervisor, TeamScope.ATASAN, date)).thenReturn(List.of());
+
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("USER_ID", 2L);
+
+        mockMvc.perform(get("/api/team")
+                        .param("date", "2026-10-29")
+                        .session(session))
+                .andExpect(status().isOk());
+
+        verify(teamService).getTeam(supervisor, TeamScope.ATASAN, date);
+    }
+
+    @Test
     void getTeamWithAdminScopeShouldUseAdminRequirement() throws Exception {
         User admin = new User();
         admin.setId(9L);
         admin.setEmail("admin@contoh.id");
 
         when(roleService.requireAdmin(any())).thenReturn(admin);
-        when(teamService.getTeam(admin, TeamScope.ADMIN)).thenReturn(List.of());
+        when(teamService.getTeam(admin, TeamScope.ADMIN, null)).thenReturn(List.of());
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("USER_ID", 9L);
