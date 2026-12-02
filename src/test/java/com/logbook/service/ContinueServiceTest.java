@@ -18,7 +18,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -134,7 +133,7 @@ class ContinueServiceTest {
         givenWorkStatuses();
         givenTaskTypes();
         when(deadlineService.today()).thenReturn(TODAY);
-        when(projectRepository.findProjectInfoById(99L)).thenReturn(Optional.empty());
+        when(projectRepository.findAllProjectInfoByIds(anyCollection())).thenReturn(List.of());
 
         LogTask orphan = task(
                 31L, 99L, (short) 1, (short) 2, "ABC-160", 540, (short) 60,
@@ -172,8 +171,8 @@ class ContinueServiceTest {
     private void givenProjects() {
         ProjectDto logbookWeb = new ProjectDto(1L, "Logbook Web", "Asuransi ABC", "blue");
         ProjectDto klaim = new ProjectDto(2L, "Klaim", "Asuransi ABC", "orange");
-        when(projectRepository.findProjectInfoById(1L)).thenReturn(Optional.of(logbookWeb));
-        when(projectRepository.findProjectInfoById(2L)).thenReturn(Optional.of(klaim));
+        when(projectRepository.findAllProjectInfoByIds(anyCollection()))
+                .thenReturn(List.of(logbookWeb, klaim));
     }
 
     private WorkStatus workStatus(Short id, String code, String name) {

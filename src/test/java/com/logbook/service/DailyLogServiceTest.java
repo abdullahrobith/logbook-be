@@ -2,6 +2,7 @@ package com.logbook.service;
 
 import com.logbook.entity.DailyLog;
 import com.logbook.entity.LogTask;
+import com.logbook.project.ProjectRepository;
 import com.logbook.repository.DailyLogRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,11 +34,14 @@ class DailyLogServiceTest {
 
     private DailyLogRepository dailyLogRepository;
     private DeadlineService deadlineService;
+    private ProjectRepository projectRepository;
     private DailyLogService service;
 
     @BeforeEach
     void setUp() {
         dailyLogRepository = mock(DailyLogRepository.class);
+        projectRepository = mock(ProjectRepository.class);
+        when(projectRepository.findAllProjectInfoByIds(any())).thenReturn(List.of());
         deadlineService = new DeadlineService(
                 true,
                 JAKARTA,
@@ -47,6 +51,8 @@ class DailyLogServiceTest {
                 dailyLogRepository,
                 deadlineService,
                 mock(CalendarService.class),
+                mock(DayDtoMapper.class),
+                projectRepository,
                 Clock.fixed(NOW, JAKARTA)
         );
     }
@@ -352,6 +358,8 @@ class DailyLogServiceTest {
                 dailyLogRepository,
                 new DeadlineService(false, JAKARTA, Clock.fixed(NOW, JAKARTA)),
                 mock(CalendarService.class),
+                mock(DayDtoMapper.class),
+                projectRepository,
                 Clock.fixed(NOW, JAKARTA)
         );
 
@@ -374,6 +382,8 @@ class DailyLogServiceTest {
                 dailyLogRepository,
                 new DeadlineService(false, JAKARTA, Clock.fixed(NOW, JAKARTA)),
                 mock(CalendarService.class),
+                mock(DayDtoMapper.class),
+                projectRepository,
                 Clock.fixed(NOW, JAKARTA)
         );
 
