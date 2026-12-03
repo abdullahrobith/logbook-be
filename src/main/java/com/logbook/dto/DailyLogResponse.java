@@ -62,7 +62,9 @@ public record DailyLogResponse(
 
         List<TaskResponse> tasks = logTasks.stream()
                 .map(t -> {
-                    ProjectDto p = projectInfo.get(t.getProjectId());
+                    ProjectDto p = t.getProjectId() == null
+                            ? null
+                            : projectInfo.get(t.getProjectId());
                     if (p != null) {
                         return TaskResponse.from(t, p.project_name(), p.client_name(), p.color());
                     }

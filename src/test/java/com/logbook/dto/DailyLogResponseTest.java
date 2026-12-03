@@ -173,4 +173,20 @@ class DailyLogResponseTest {
                 response.deadline()
         );
     }
+
+    @Test
+    void shouldMapBreakTaskWithoutProjectOrWorkStatus() {
+        LogTask breakTask = createTask(9L, null, 720, (short) 60);
+        when(breakTask.getWorkStatusId()).thenReturn(null);
+        when(breakTask.getSummary()).thenReturn(null);
+
+        DailyLogResponse response = response(List.of(breakTask));
+
+        assertEquals(1, response.tasks().size());
+        assertNull(response.tasks().get(0).projectId());
+        assertNull(response.tasks().get(0).projectName());
+        assertNull(response.tasks().get(0).workStatusId());
+        assertEquals(0, response.totalDurationMinutes());
+        assertTrue(response.projects().isEmpty());
+    }
 }

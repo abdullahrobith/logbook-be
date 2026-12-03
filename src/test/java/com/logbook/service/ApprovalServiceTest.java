@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.logbook.entity.DailyLog;
+import com.logbook.entity.LogTask;
 import com.logbook.entity.User;
 import com.logbook.repository.DailyLogRepository;
 import com.logbook.repository.UserRepository;
@@ -84,6 +85,33 @@ class ApprovalServiceTest {
         assertEquals(ACTOR_ID, dailyLog.getDecidedByUserId());
         assertNotNull(dailyLog.getDecidedAt());
         verify(dailyLogRepository).save(dailyLog);
+    }
+
+    @Test
+    void approveShouldSucceedWhenLogContainsBreakTask() {
+        DailyLog dailyLog = log(11L, "MENUNGGU");
+        OffsetDateTime now = OffsetDateTime.now(ZoneId.of("Asia/Jakarta"));
+        dailyLog.getTasks().add(new LogTask(
+                dailyLog,
+                null,
+                (short) 7,
+                null,
+                null,
+                720,
+                (short) 60,
+                null,
+                null,
+                now,
+                now
+        ));
+        prepareDecision(dailyLog, true);
+
+        var response = service.approve(actor, 11L);
+
+        assertEquals("DISETUJUI", response.status());
+        assertEquals(1, response.tasks().size());
+        assertEquals(0, response.totalDurationMinutes());
+        assertTrue(response.projects().isEmpty());
     }
 
     @Test
