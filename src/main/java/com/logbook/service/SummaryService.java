@@ -207,6 +207,8 @@ public class SummaryService {
                 .toList();
 
         SummaryResponse response = new SummaryResponse(
+                fromDate,
+                toDate,
                 totalMinutes,
                 recordedWorkingDays.size(),
                 workdays,

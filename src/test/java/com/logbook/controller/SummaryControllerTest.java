@@ -39,6 +39,8 @@ class SummaryControllerTest {
     @Test
     void getSummaryReturnsResponseForCurrentUser() {
         SummaryResponse expected = new SummaryResponse(
+                LocalDate.of(2031, 3, 3),
+                LocalDate.of(2031, 3, 9),
                 180,
                 1,
                 5,

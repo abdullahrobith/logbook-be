@@ -91,6 +91,8 @@ class SummaryIntegrationTest {
                         .session(session)
         )
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startDate").value(MONDAY.toString()))
+        .andExpect(jsonPath("$.endDate").value(MONDAY.plusDays(6).toString()))
         .andExpect(jsonPath("$.totalMinutes").value(270))
         .andExpect(jsonPath("$.daysRecorded").value(2))
         .andExpect(jsonPath("$.workdays").value(5))
@@ -121,6 +123,8 @@ class SummaryIntegrationTest {
                         .session(session)
         )
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startDate").value(MONDAY.toString()))
+        .andExpect(jsonPath("$.endDate").value(MONDAY.plusDays(6).toString()))
         .andExpect(jsonPath("$.totalMinutes").value(60));
 
         mockMvc.perform(
@@ -130,6 +134,8 @@ class SummaryIntegrationTest {
                         .session(session)
         )
         .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startDate").value("2031-03-01"))
+        .andExpect(jsonPath("$.endDate").value("2031-03-31"))
         .andExpect(jsonPath("$.totalMinutes").value(150))
         .andExpect(jsonPath("$.daysRecorded").value(2))
         .andExpect(jsonPath("$.workdays").value(21));

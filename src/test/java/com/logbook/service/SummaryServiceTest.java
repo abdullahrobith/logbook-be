@@ -112,6 +112,8 @@ class SummaryServiceTest {
         SummaryResponse response = service.getSummary(USER_ID, "week", MONDAY.toString());
 
         // Union: Senin 120 + Selasa 90 + Sabtu 60. Sabtu bukan hari kerja.
+        assertEquals(MONDAY, response.startDate());
+        assertEquals(MONDAY.plusDays(6), response.endDate());
         assertEquals(270, response.totalMinutes());
         assertEquals(2, response.daysRecorded());
         assertEquals(5, response.workdays());
@@ -174,6 +176,8 @@ class SummaryServiceTest {
 
         SummaryResponse response = service.getSummary(USER_ID, "MONTH", "  ");
 
+        assertEquals(LocalDate.of(2031, 3, 1), response.startDate());
+        assertEquals(LocalDate.of(2031, 3, 31), response.endDate());
         assertEquals(90, response.totalMinutes());
         assertEquals(1, response.daysRecorded());
         assertEquals(21, response.workdays());
