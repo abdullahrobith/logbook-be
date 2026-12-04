@@ -63,13 +63,14 @@ class SummaryControllerTest {
                 List.of(new SummaryResponse.ShortSummaryDay(LocalDate.of(2031, 3, 4), 1))
         );
         when(authService.requireUserId(session)).thenReturn(1L);
-        when(summaryService.getSummary(1L, "WEEK", "2031-03-03")).thenReturn(expected);
+        when(summaryService.getSummary(1L, "WEEK", "2031-03-03", null, null)).thenReturn(expected);
 
-        SummaryResponse response = summaryController.getSummary("WEEK", "2031-03-03", session);
+        SummaryResponse response = summaryController.getSummary(
+                "WEEK", "2031-03-03", null, null, session);
 
         assertEquals(expected, response);
         verify(authService).requireUserId(session);
-        verify(summaryService).getSummary(1L, "WEEK", "2031-03-03");
+        verify(summaryService).getSummary(1L, "WEEK", "2031-03-03", null, null);
     }
 
     @Test
@@ -80,7 +81,7 @@ class SummaryControllerTest {
 
         ResponseStatusException error = assertThrows(
                 ResponseStatusException.class,
-                () -> summaryController.getSummary("WEEK", null, session)
+                () -> summaryController.getSummary("WEEK", null, null, null, session)
         );
 
         assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());

@@ -86,10 +86,30 @@ public class SummaryService {
 
     @Transactional(readOnly = true)
     public SummaryResponse getSummary(Long userId, String period, String date) {
+        return getSummary(userId, period, date, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public SummaryResponse getSummary(Long userId, String period, String date,
+                                      LocalDate periodStart, LocalDate periodEnd) {
         SummaryPeriod summaryPeriod = parsePeriod(period);
-        LocalDate anchor = parseDate(userId, date);
-        LocalDate fromDate = startDateOf(anchor, summaryPeriod);
-        LocalDate toDate = endDateOf(anchor, summaryPeriod);
+        LocalDate fromDate;
+        LocalDate toDate;
+
+        if (periodStart != null || periodEnd != null) {
+            if (periodStart == null || periodEnd == null) {
+                throw badRequest("Rentang tanggal tidak lengkap");
+            }
+            if (periodEnd.isBefore(periodStart)) {
+                throw badRequest("Tanggal akhir tidak boleh lebih awal dari tanggal mulai");
+            }
+            fromDate = periodStart;
+            toDate = periodEnd;
+        } else {
+            LocalDate anchor = parseDate(userId, date);
+            fromDate = startDateOf(anchor, summaryPeriod);
+            toDate = endDateOf(anchor, summaryPeriod);
+        }
 
         log.info("Menyusun rekap {} untuk User ID {}, rentang {} sampai {}",
                 summaryPeriod, userId, fromDate, toDate);

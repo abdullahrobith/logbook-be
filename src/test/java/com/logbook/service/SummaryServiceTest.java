@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class SummaryServiceTest {
@@ -229,6 +230,24 @@ class SummaryServiceTest {
     }
 
     @Test
+    void customRangeOverridesPeriodAndDateAnchor() {
+        LocalDate from = LocalDate.of(2026, 11, 1);
+        LocalDate to = LocalDate.of(2026, 11, 30);
+        when(logTaskRepository.findForUserBetween(USER_ID, from, to)).thenReturn(List.of(
+                task(8L, LocalDate.of(2026, 11, 5), 1L, (short) 1, (short) 1,
+                        480, 90, longSummary(), null)
+        ));
+
+        SummaryResponse response = service.getSummary(USER_ID, "WEEK", MONDAY.toString(), from, to);
+
+        assertEquals(from, response.startDate());
+        assertEquals(to, response.endDate());
+        assertEquals(90, response.totalMinutes());
+        verify(logTaskRepository).findForUserBetween(USER_ID, from, to);
+        verifyNoInteractions(deadlineService);
+    }
+
+    @Test
     void invalidPeriodAndDateReturnBadRequest() {
         ResponseStatusException periodError = assertThrows(
                 ResponseStatusException.class,
@@ -243,6 +262,21 @@ class SummaryServiceTest {
         );
         assertEquals(HttpStatus.BAD_REQUEST, dateError.getStatusCode());
         assertEquals("Tanggal tidak valid", dateError.getReason());
+
+        ResponseStatusException rangeError = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getSummary(USER_ID, "WEEK", null,
+                        LocalDate.of(2026, 11, 30), LocalDate.of(2026, 11, 1))
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, rangeError.getStatusCode());
+        assertEquals("Tanggal akhir tidak boleh lebih awal dari tanggal mulai", rangeError.getReason());
+
+        ResponseStatusException incompleteRange = assertThrows(
+                ResponseStatusException.class,
+                () -> service.getSummary(USER_ID, "WEEK", null, LocalDate.of(2026, 11, 1), null)
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, incompleteRange.getStatusCode());
+        assertEquals("Rentang tanggal tidak lengkap", incompleteRange.getReason());
 
         verify(logTaskRepository, never()).findForUserBetween(any(), any(), any());
     }

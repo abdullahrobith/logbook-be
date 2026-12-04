@@ -142,6 +142,51 @@ class SummaryIntegrationTest {
     }
 
     @Test
+    void customRangeOverridesPeriodAndAnchorDate() throws Exception {
+        insertDay(MONDAY);
+        insertDay(LATER_IN_MONTH);
+        insertTask(MONDAY, 1L, (short) 1, (short) 1, 480, 60, longSummary(), null);
+        insertTask(LATER_IN_MONTH, 1L, (short) 1, (short) 1, 480, 90, longSummary(), null);
+
+        mockMvc.perform(
+                get("/api/summary")
+                        .param("period", "MONTH")
+                        .param("date", LATER_IN_MONTH.toString())
+                        .param("periodStart", MONDAY.toString())
+                        .param("periodEnd", MONDAY.plusDays(1).toString())
+                        .session(session)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startDate").value(MONDAY.toString()))
+        .andExpect(jsonPath("$.endDate").value(MONDAY.plusDays(1).toString()))
+        .andExpect(jsonPath("$.totalMinutes").value(60))
+        .andExpect(jsonPath("$.daysRecorded").value(1));
+    }
+
+    @Test
+    void invalidCustomRangeReturnsBadRequest() throws Exception {
+        mockMvc.perform(
+                get("/api/summary")
+                        .param("period", "WEEK")
+                        .param("periodStart", TUESDAY.toString())
+                        .param("periodEnd", MONDAY.toString())
+                        .session(session)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message")
+                .value("Tanggal akhir tidak boleh lebih awal dari tanggal mulai"));
+
+        mockMvc.perform(
+                get("/api/summary")
+                        .param("period", "WEEK")
+                        .param("periodStart", MONDAY.toString())
+                        .session(session)
+        )
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value("Rentang tanggal tidak lengkap"));
+    }
+
+    @Test
     void invalidPeriodReturnsBadRequest() throws Exception {
         mockMvc.perform(
                 get("/api/summary")
