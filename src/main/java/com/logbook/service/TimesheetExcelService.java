@@ -117,11 +117,10 @@ public class TimesheetExcelService {
         if (s != null) {
             rowIdx = writeSummaryLine(sheet, rowIdx, "a. Jumlah hari kerja", s.getWorkDays(), centerStyle);
             rowIdx = writeSummaryLine(sheet, rowIdx, "b. Jumlah hari libur", s.getHolidays(), centerStyle);
-            rowIdx = writeSummaryLine(sheet, rowIdx, "c. Jumlah hari pegawai sakit", s.getSickDays(), centerStyle);
-            rowIdx = writeSummaryLine(sheet, rowIdx, "d. Jumlah hari pegawai cuti", s.getLeaveDays(), centerStyle);
-            rowIdx = writeSummaryLine(sheet, rowIdx, "e. Jumlah hari pegawai alfa", s.getAbsentDays(), centerStyle);
-            rowIdx = writeSummaryLine(sheet, rowIdx, "f. Jumlah kehadiran pegawai", s.getAttendanceDays(), centerStyle);
-            rowIdx = writeSummaryLine(sheet, rowIdx, "f. Presentase kehadiran pegawai (f/a)", s.getAttendancePercent() + "%", centerStyle);
+            rowIdx = writeSummaryLine(sheet, rowIdx, "c. Jumlah hari cuti", s.getLeaveDays(), centerStyle);
+            rowIdx = writeSummaryLine(sheet, rowIdx, "d. Jumlah hari alfa", s.getAbsentDays(), centerStyle);
+            rowIdx = writeSummaryLine(sheet, rowIdx, "e. Jumlah kehadiran pegawai", s.getAttendanceDays(), centerStyle);
+            rowIdx = writeSummaryLine(sheet, rowIdx, "f. Persentase kehadiran pegawai (e/a)", s.getAttendancePercent() + "%", centerStyle);
         }
 
         // 6. Tanda Tangan
