@@ -206,7 +206,7 @@ class LoggingTest {
 
     @Test
     void testAdminControllerLogsInfoAndWarn() {
-        AdminController adminController = new AdminController(adminService, roleService);
+        AdminController adminController = new AdminController(adminService, roleService, null);
         when(adminService.importUsers(any(), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "File CSV tidak boleh kosong"));
 

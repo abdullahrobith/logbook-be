@@ -3,6 +3,7 @@ package com.logbook.service;
 import com.logbook.dto.DailyLogResponse;
 import com.logbook.dto.PendingDayResponse;
 import com.logbook.dto.PendingDayStatus;
+import com.logbook.dto.SupervisorTeamResponse;
 import com.logbook.dto.TeamMemberResponse;
 import com.logbook.dto.TeamScope;
 import com.logbook.entity.DailyLog;
@@ -18,6 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -195,5 +200,62 @@ public class TeamService {
                 DailyLogResponse.calculateUnionDuration(todayLog.getTasks()),
                 pendingDays
         );
+    }
+
+
+    /**
+     * Daftar atasan beserta anggotanya untuk halaman Admin Tim.
+     */
+    @Transactional(readOnly = true)
+    public List<SupervisorTeamResponse> getSupervisorTeams(User actor) {
+        List<User> allActive = userRepository.findByActiveTrueOrderByFullNameAsc();
+        if (allActive.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, User> byEmail = new LinkedHashMap<>();
+        for (User u : allActive) {
+            if (u.getEmail() != null) {
+                byEmail.put(u.getEmail().trim().toLowerCase(Locale.ROOT), u);
+            }
+        }
+
+        Map<Long, List<User>> membersBySupervisorId = new LinkedHashMap<>();
+        for (User member : allActive) {
+            String supervisorEmail = member.getEmailAtasan();
+            if (supervisorEmail == null || supervisorEmail.isBlank()) continue;
+            User supervisor = byEmail.get(supervisorEmail.trim().toLowerCase(Locale.ROOT));
+            if (supervisor == null) continue;
+            membersBySupervisorId.computeIfAbsent(supervisor.getId(), k -> new ArrayList<>()).add(member);
+        }
+
+        List<User> supervisors = new ArrayList<>(membersBySupervisorId.keySet().stream()
+                .map(id -> allActive.stream().filter(u -> u.getId().equals(id)).findFirst().orElse(null))
+                .filter(u -> u != null)
+                .toList());
+        supervisors.sort(Comparator.comparing((User u) -> u.getFullName() == null ? "" : u.getFullName().toLowerCase(Locale.ROOT)));
+
+        List<SupervisorTeamResponse> result = new ArrayList<>();
+        for (User supervisor : supervisors) {
+            List<User> members = membersBySupervisorId.getOrDefault(supervisor.getId(), List.of());
+            List<TeamMemberResponse> memberResponses = members.stream()
+                    .sorted(Comparator.comparing((User u) -> u.getFullName() == null ? "" : u.getFullName().toLowerCase(Locale.ROOT)))
+                    .map(m -> new TeamMemberResponse(
+                            m.getId(), m.getFullName(), m.getEmail(), m.getJenis(),
+                            null, null, STATUS_NOT_STARTED, 0, 0L
+                    ))
+                    .toList();
+            result.add(new SupervisorTeamResponse(
+                    supervisor.getId(),
+                    supervisor.getFullName(),
+                    supervisor.getEmail(),
+                    supervisor.getJenis(),
+                    memberResponses.size(),
+                    memberResponses
+            ));
+        }
+
+        log.info("Berhasil menyusun {} atasan untuk Admin User ID {} ({})", result.size(), actor.getId(), actor.getEmail());
+        return result;
     }
 }

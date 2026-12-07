@@ -3,10 +3,13 @@ package com.logbook.controller;
 import com.logbook.dto.AdminImportResponse;
 import com.logbook.dto.AdminLeaveResponse;
 import com.logbook.dto.AdminTalentOption;
+import com.logbook.dto.SupervisorTeamResponse;
 import com.logbook.entity.Holiday;
+import com.logbook.entity.User;
 import com.logbook.exception.ApiException;
 import com.logbook.service.AdminService;
 import com.logbook.service.RoleService;
+import com.logbook.service.TeamService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpSession;
 import lombok.extern.slf4j.Slf4j;
@@ -28,10 +31,12 @@ public class AdminController {
 
     private final AdminService adminService;
     private final RoleService roleService;
+    private final TeamService teamService;
 
-    public AdminController(AdminService adminService, RoleService roleService) {
+    public AdminController(AdminService adminService, RoleService roleService, TeamService teamService) {
         this.adminService = adminService;
         this.roleService = roleService;
+        this.teamService = teamService;
     }
 
     private LocalDate parseIsoDate(String rawDate, String fieldName) {
@@ -86,6 +91,14 @@ public class AdminController {
     public ResponseEntity<List<AdminTalentOption>> getTalentOptions(HttpSession session) {
         roleService.requireAdmin(session);
         return ResponseEntity.ok(adminService.getTalentOptions());
+    }
+
+    // ==================== 2b. DAFTAR ATASAN & TIM (ADMIN) ====================
+    @GetMapping("/supervisors")
+    public ResponseEntity<List<SupervisorTeamResponse>> getSupervisorTeams(HttpSession session) {
+        User actor = roleService.requireAdmin(session);
+        log.info("Menerima request GET daftar atasan & tim oleh Admin User ID {} ({})", actor.getId(), actor.getEmail());
+        return ResponseEntity.ok(teamService.getSupervisorTeams(actor));
     }
 
     // ==================== 3. API CRUD LIBUR NASIONAL (HOLIDAYS) ====================
