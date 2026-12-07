@@ -54,6 +54,7 @@ public class DailyLogAutomationService {
     private final HolidayRepository holidayRepository;
     private final LeaveRepository leaveRepository;
     private final DeadlineService deadlineService;
+    private final NotificationService notificationService;
     private final boolean scheduleEnabled;
     private final int historyDays;
 
@@ -63,6 +64,7 @@ public class DailyLogAutomationService {
             HolidayRepository holidayRepository,
             LeaveRepository leaveRepository,
             DeadlineService deadlineService,
+            NotificationService notificationService,
             @Value("${logbook.jadwal.aktif:true}") boolean scheduleEnabled,
             @Value("${logbook.terlewat.hari-ke-belakang:31}") int historyDays
     ) {
@@ -71,6 +73,7 @@ public class DailyLogAutomationService {
         this.holidayRepository = holidayRepository;
         this.leaveRepository = leaveRepository;
         this.deadlineService = deadlineService;
+        this.notificationService = notificationService;
         this.scheduleEnabled = scheduleEnabled;
         this.historyDays = Math.max(historyDays, 1);
     }
@@ -126,7 +129,7 @@ public class DailyLogAutomationService {
 
             if (hasTasks) {
                 dailyLog.submitAutomatically(now);
-                dailyLogRepository.save(dailyLog);
+                DailyLog saved = dailyLogRepository.save(dailyLog);
                 autoSubmitted++;
 
                 log.info(
@@ -135,12 +138,14 @@ public class DailyLogAutomationService {
                         dailyLog.getLogDate(),
                         dailyLog.getUserId()
                 );
+                notificationService.notifyAutoSubmitted(saved);
+                notificationService.notifySubmitted(saved);
                 continue;
             }
 
             if (isWorkingDay(dailyLog.getUserId(), dailyLog.getLogDate())) {
                 dailyLog.markMissed(now);
-                dailyLogRepository.save(dailyLog);
+                DailyLog saved = dailyLogRepository.save(dailyLog);
                 markedMissed++;
 
                 log.info(
@@ -149,6 +154,7 @@ public class DailyLogAutomationService {
                         dailyLog.getLogDate(),
                         dailyLog.getUserId()
                 );
+                notificationService.createMissedReminder(saved.getUserId(), saved);
             } else {
                 dailyLogRepository.delete(dailyLog);
 
@@ -245,13 +251,18 @@ public class DailyLogAutomationService {
 
                 // Native insert ... on conflict do nothing membuat tugas tetap
                 // aman bila dijalankan bersamaan atau lebih dari sekali.
-                markedMissed += dailyLogRepository.insertDraftIfAbsent(
+                int inserted = dailyLogRepository.insertDraftIfAbsent(
                         user.getId(),
                         date,
                         DEFAULT_WORK_SCHEDULE_ID,
                         STATUS_MISSED,
                         now
                 );
+                markedMissed += inserted;
+                if (inserted > 0) {
+                    dailyLogRepository.findByUserIdAndLogDate(user.getId(), date)
+                            .ifPresent(logEntry -> notificationService.createMissedReminder(user.getId(), logEntry));
+                }
 
                 log.info(
                         "Hari kerja {} tanpa isi ditandai TERLEWAT untuk User ID {}",

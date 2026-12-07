@@ -53,7 +53,8 @@ class DailyLogServiceTest {
                 mock(CalendarService.class),
                 mock(DayDtoMapper.class),
                 projectRepository,
-                Clock.fixed(NOW, JAKARTA)
+                Clock.fixed(NOW, JAKARTA),
+                mock(NotificationService.class)
         );
     }
 
@@ -360,7 +361,8 @@ class DailyLogServiceTest {
                 mock(CalendarService.class),
                 mock(DayDtoMapper.class),
                 projectRepository,
-                Clock.fixed(NOW, JAKARTA)
+                Clock.fixed(NOW, JAKARTA),
+                mock(NotificationService.class)
         );
 
         var response = relaxed.getDailyLog(1L, yesterday);
@@ -384,7 +386,8 @@ class DailyLogServiceTest {
                 mock(CalendarService.class),
                 mock(DayDtoMapper.class),
                 projectRepository,
-                Clock.fixed(NOW, JAKARTA)
+                Clock.fixed(NOW, JAKARTA),
+                mock(NotificationService.class)
         );
 
         var response = relaxed.createDailyLog(1L, yesterday);

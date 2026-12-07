@@ -46,6 +46,7 @@ public class ApprovalService {
     private final DeadlineService deadlineService;
     private final CalendarService calendarService;
     private final Clock clock;
+    private final NotificationService notificationService;
 
     public ApprovalService(
             DailyLogRepository dailyLogRepository,
@@ -53,7 +54,8 @@ public class ApprovalService {
             RoleService roleService,
             DeadlineService deadlineService,
             CalendarService calendarService,
-            Clock clock
+            Clock clock,
+            NotificationService notificationService
     ) {
         this.dailyLogRepository = dailyLogRepository;
         this.userRepository = userRepository;
@@ -61,6 +63,7 @@ public class ApprovalService {
         this.deadlineService = deadlineService;
         this.calendarService = calendarService;
         this.clock = clock;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -82,6 +85,7 @@ public class ApprovalService {
                 actor.getId(),
                 actor.getEmail()
         );
+        notificationService.notifyApproved(actor, saved);
 
         return toResponse(saved);
     }
@@ -109,6 +113,7 @@ public class ApprovalService {
                 actor.getEmail(),
                 normalizedReason
         );
+        notificationService.notifyRejected(actor, saved, normalizedReason);
 
         return toResponse(saved);
     }
@@ -136,6 +141,7 @@ public class ApprovalService {
                 actor.getEmail(),
                 normalizedReason
         );
+        notificationService.notifyRevisionRequested(saved, normalizedReason);
 
         return toResponse(saved);
     }
@@ -162,6 +168,7 @@ public class ApprovalService {
                 actor.getEmail(),
                 STATUS_DRAFT
         );
+        notificationService.notifyRevisionApproved(actor, saved);
 
         return toResponse(saved);
     }

@@ -37,6 +37,7 @@ public class DailyLogService {
     private final DayDtoMapper dayDtoMapper;
     private final ProjectRepository projectRepository;
     private final Clock clock;
+    private final NotificationService notificationService;
 
     @Autowired
     public DailyLogService(
@@ -45,7 +46,8 @@ public class DailyLogService {
             CalendarService calendarService,
             DayDtoMapper dayDtoMapper,
             ProjectRepository projectRepository,
-            Clock clock
+            Clock clock,
+            @Autowired(required = false) NotificationService notificationService
     ) {
         this.dailyLogRepository = dailyLogRepository;
         this.deadlineService = deadlineService;
@@ -53,6 +55,7 @@ public class DailyLogService {
         this.dayDtoMapper = dayDtoMapper;
         this.projectRepository = projectRepository;
         this.clock = clock;
+        this.notificationService = notificationService;
     }
 
     public DailyLogService(
@@ -61,7 +64,7 @@ public class DailyLogService {
             CalendarService calendarService,
             Clock clock
     ) {
-        this(dailyLogRepository, deadlineService, calendarService, null, null, clock);
+        this(dailyLogRepository, deadlineService, calendarService, null, null, clock, null);
     }
 
     @Transactional(readOnly = true)
@@ -199,6 +202,9 @@ public class DailyLogService {
 
         log.info("Berhasil submit Daily Log ID {} tanggal {} milik User ID {}",
                 saved.getId(), saved.getLogDate(), userId);
+        if (notificationService != null) {
+            notificationService.notifySubmitted(saved);
+        }
         return toResponse(saved);
     }
 

@@ -43,6 +43,7 @@ class ApprovalServiceTest {
     private DailyLogRepository dailyLogRepository;
     private UserRepository userRepository;
     private RoleService roleService;
+    private NotificationService notificationService;
     private ApprovalService service;
 
     private User actor;
@@ -53,6 +54,7 @@ class ApprovalServiceTest {
         dailyLogRepository = mock(DailyLogRepository.class);
         userRepository = mock(UserRepository.class);
         roleService = mock(RoleService.class);
+        notificationService = mock(NotificationService.class);
         Clock clock = Clock.fixed(
                 Instant.parse("2026-11-11T03:00:00Z"),
                 ZoneId.of("Asia/Jakarta")
@@ -63,7 +65,8 @@ class ApprovalServiceTest {
                 roleService,
                 new DeadlineService(true, ZoneId.of("Asia/Jakarta"), clock),
                 mock(CalendarService.class),
-                clock
+                clock,
+                notificationService
         );
 
         actor = user(ACTOR_ID, ACTOR_EMAIL);

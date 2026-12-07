@@ -71,6 +71,7 @@ class DailyLogAutomationServiceTest {
                 holidayRepository,
                 leaveRepository,
                 new DeadlineService(true, JAKARTA, Clock.fixed(NOW, JAKARTA)),
+                mock(NotificationService.class),
                 scheduleEnabled,
                 historyDays
         );
@@ -231,6 +232,7 @@ class DailyLogAutomationServiceTest {
                 holidayRepository,
                 leaveRepository,
                 new DeadlineService(false, JAKARTA, Clock.fixed(NOW, JAKARTA)),
+                mock(NotificationService.class),
                 true,
                 31
         );
